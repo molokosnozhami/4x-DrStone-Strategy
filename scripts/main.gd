@@ -53,7 +53,7 @@ func menu() -> void:
 	if save_error!="": label(left,save_error,16,OCHRE)
 
 func setup_run() -> void:
-	dialog("Новая экспедиция",menu,865,810)
+	dialog("Новая экспедиция",menu,865,735)
 	var names := []
 	for nation in game.eco.civs: names.append(nation.name)
 	choice(page,"Цивилизация",names,opts.player,func(i): opts.player=i; setup_run())

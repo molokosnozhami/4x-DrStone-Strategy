@@ -9,12 +9,10 @@ func run() -> void:
 	root.add_child(scene)
 	await process_frame
 	await process_frame
-	snapshot("GLOBE")
 	click_button(scene.ui,"Новая игра")
 	await process_frame
 	await process_frame
-	snapshot("SETUP")
-	click_button(scene.ui,"Открыть атлас")
+	click_button(scene.ui,"Открыть атлас   →")
 	await process_frame
 	var first: int = scene.game.me.pos
 	assert(scene.map.pick(scene.map.camera.unproject_position(scene.game.grid.point(first)))==first)
