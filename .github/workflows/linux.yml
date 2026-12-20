@@ -1,0 +1,40 @@
+name: Stone Atlas Linux
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Godot 4.5.1
+        run: |
+          cd "$RUNNER_TEMP"
+          url=https://github.com/godotengine/godot/releases/download/4.5.1-stable
+          curl -fsSL --retry 3 "$url/Godot_v4.5.1-stable_linux.x86_64.zip" -o godot.zip
+          unzip -q godot.zip
+          mv Godot_v4.5.1-stable_linux.x86_64 godot
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          ./godot --version
+      - name: Simulate and test UI
+        if: hashFiles('tests/check.sh') != ''
+        run: bash tests/check.sh
+      - name: Build native Linux executable
+        if: hashFiles('scenes/atlas.tscn') != ''
+        run: |
+          url=https://github.com/godotengine/godot/releases/download/4.5.1-stable
+          curl -fsSL --retry 3 "$url/Godot_v4.5.1-stable_export_templates.tpz" -o "$RUNNER_TEMP/templates.zip"
+          dest="$HOME/.local/share/godot/export_templates/4.5.1.stable"
+          mkdir -p "$dest" build
+          unzip -jo "$RUNNER_TEMP/templates.zip" templates/linux_release.x86_64 -d "$dest"
+          godot --headless --export-release Linux
+          build/StoneAtlas.x86_64 --headless --quit-after 5
+          tar -czf StoneAtlas-linux.tar.gz -C build StoneAtlas.x86_64
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('StoneAtlas-linux.tar.gz') != ''
+        with:
+          name: StoneAtlas-linux
+          path: StoneAtlas-linux.tar.gz
