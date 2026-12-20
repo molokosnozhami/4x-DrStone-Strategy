@@ -4,6 +4,7 @@ func _init() -> void:
 	run.call_deferred()
 
 func run() -> void:
+	print("Starting atlas scene")
 	var scene = load("res://scenes/atlas.tscn").instantiate()
 	root.add_child(scene)
 	await process_frame

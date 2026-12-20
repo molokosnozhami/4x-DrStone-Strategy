@@ -166,8 +166,8 @@ func refresh() -> void:
 		var feature: String = me.seen[i]
 		if feature=="" and tile in [2,8] and trees:
 			for n in (1 if previous_lod else 4):
-				var t := p+Vector3(.39,0,0).rotated(Vector3.UP,1.57*n+i)
-				var h := .52+.08*((n+i)%5)
+				var t: Vector3 = p+Vector3(.39,0,0).rotated(Vector3.UP,1.57*n+i)
+				var h: float = .52+.08*((n+i)%5)
 				piece("trunk",t+Vector3.UP*.15,Vector3(.06,.3,.06),Color("6b5134"))
 				piece("tree",t+Vector3.UP*(.20+h*.5),Vector3(.32,h,.32),Color("145745") if n%2 else Color("63974d"))
 				piece("tree",t+Vector3.UP*(.22+h*.76),Vector3(.24,h*.78,.24),Color("79ab59"))
