@@ -18,6 +18,18 @@ func _ready() -> void:
 	setup()
 	add_child(map)
 	map.picked.connect(select)
+	if "--check-campaign" in OS.get_cmdline_user_args():
+		# Exercise the packaged data and scene without touching any save slot.
+		game.start(opts)
+		enter(game)
+		found()
+		game.eco.order(game.me,"fire",true)
+		for step in 3: game.next_turn()
+		if "fire" in game.me.known:
+			print("ATLAS_LINUX_OK")
+			get_tree().quit()
+		else: get_tree().quit(1)
+		return
 	config.load("user://settings.cfg")
 	scale_ui = config.get_value("video","scale",1.0)
 	map.trees = config.get_value("video","trees",true)

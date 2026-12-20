@@ -2,6 +2,10 @@
 
 Русскоязычная пошаговая 4X-стратегия для Linux x86-64. Первая игровая версия 0.1. После установки игра работает локально, без учётной записи, сервера и доступа к сети.
 
+![Экспедиция в мире 3700](documentation/atlas.jpg)
+
+[Главное меню](documentation/globe.jpg) · [Научная дорожная карта](documentation/research.jpg)
+
 ## Запуск на Arch Linux
 
 Вариант с готовой сборкой. В [GitHub Actions](https://github.com/molokosnozhami/4x-DrStone-Strategy/actions/workflows/linux.yml) выберите успешный запуск ветки main, скачайте артефакт StoneAtlas-linux и распакуйте внешний ZIP. Для скачивания артефактов GitHub может потребоваться вход. В каталоге с архивом выполните

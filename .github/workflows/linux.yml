@@ -31,7 +31,17 @@ jobs:
           mkdir -p "$dest" build
           unzip -jo "$RUNNER_TEMP/templates.zip" templates/linux_release.x86_64 -d "$dest"
           godot --headless --export-release Linux
-          build/StoneAtlas.x86_64 --headless --quit-after 5
+          set -o pipefail
+          timeout 30 build/StoneAtlas.x86_64 --headless --quit-after 5 -- --check-campaign 2>&1 | tee "$RUNNER_TEMP/native.log"
+          grep -q ATLAS_LINUX_OK "$RUNNER_TEMP/native.log"
+          if grep -q 'ERROR:' "$RUNNER_TEMP/native.log"; then exit 1; fi
+      - name: Smoke test offline in Arch Linux
+        run: |
+          set -o pipefail
+          docker pull archlinux:base
+          timeout 45 docker run --rm --network none --user 1000:1000 -e HOME=/tmp -v "$PWD/build:/game:ro" archlinux:base /game/StoneAtlas.x86_64 --headless --quit-after 5 -- --check-campaign 2>&1 | tee "$RUNNER_TEMP/arch.log"
+          grep -q ATLAS_LINUX_OK "$RUNNER_TEMP/arch.log"
+          if grep -q 'ERROR:' "$RUNNER_TEMP/arch.log"; then exit 1; fi
           tar -czf StoneAtlas-linux.tar.gz -C build StoneAtlas.x86_64
       - uses: actions/upload-artifact@v6
         if: hashFiles('StoneAtlas-linux.tar.gz') != ''

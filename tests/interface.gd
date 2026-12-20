@@ -23,7 +23,8 @@ func run() -> void:
 	click_button(scene.ui,"Наука    N")
 	await process_frame
 	await process_frame
-	snapshot("TECH")
+	click_button(scene.page,"Парус")
+	assert(scene.game.me.target=="sail")
 	scene.order("fire",true)
 	scene.diplomacy()
 	scene.guide()
@@ -44,19 +45,12 @@ func run() -> void:
 	scene.map.position_camera()
 	await process_frame
 	await process_frame
-	snapshot("VIEW")
+	assert(scene.game.me.target=="sail")
 	scene.menu()
 	scene.queue_free()
 	await process_frame
 	print("ATLAS_UI_OK")
 	quit()
-
-func snapshot(tag: String) -> void:
-	if DisplayServer.get_name()!="headless":
-		var picture = root.get_texture().get_image()
-		picture.resize(960,600)
-		var jpg := Marshalls.raw_to_base64(picture.save_jpg_to_buffer(.82))
-		for i in range(0,jpg.length(),3200): print(tag," ",jpg.substr(i,3200))
 
 func click_button(root_node: Control, title: String) -> void:
 	for node in root_node.find_children("*","Button",true,false):
