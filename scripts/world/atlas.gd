@@ -15,11 +15,15 @@ var trees := true
 var active := -1
 var dragging := false
 var previous_lod := false
+var ascii := true
+var density := 1.
+var glyphs := preload("res://scripts/world/glyphs.gd").new()
+const Typography = preload("res://shaders/terrain.gdshader")
 
 func _ready() -> void:
 	add_child(camera)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 15
+	camera.size = 13
 	camera.far = 600
 	camera.current = true
 	var env := Environment.new()
@@ -66,6 +70,7 @@ func _ready() -> void:
 func attach(session: RefCounted) -> void:
 	game = session
 	grid = game.grid
+	glyphs.bind(self)
 	active = game.me.pos
 	center(active)
 	refresh()
@@ -80,6 +85,10 @@ func position_camera() -> void:
 	focus.z = clampf(focus.z,0,grid.height*1.5)
 	camera.position = focus + Vector3(0,85,66).rotated(Vector3.UP,yaw)
 	camera.look_at(focus)
+	if ascii:
+		for key in ["land","paper","sea"]:
+			meshes[key].mesh.material.set_shader_parameter("zoom",camera.size)
+		glyphs.queue_redraw()
 	if previous_lod != (camera.size>30): refresh()
 
 func _process(delta: float) -> void:
@@ -157,17 +166,28 @@ func markers(i: int) -> void:
 
 func refresh() -> void:
 	previous_lod = camera.size>30
+	glyphs.visible = ascii and visible
+	camera.environment.background_color = Color("07101a") if ascii else Color("dfd6b7")
+	for key in ["land","paper","sea"]:
+		var mat: ShaderMaterial = meshes[key].mesh.material
+		mat.shader = Typography if ascii else Ink
+		mat.set_shader_parameter("kind",{"paper":3,"sea":1}.get(key,0))
+		mat.set_shader_parameter("density",density)
+		mat.set_shader_parameter("motion",glyphs.speed)
+		mat.set_shader_parameter("zoom",camera.size)
+	glyphs.sync()
 	var me: Dictionary = game.me
 	for i in grid.tiles.size():
 		var known: bool = me.seen.has(i)
 		var p: Vector3 = grid.point(i,known)
 		var tile: int = grid.tiles[i]
 		var tint := Color(Grid.COLORS[tile]) if known else Color("e3d8b7")
-		if known and not me.visible.has(i): tint = tint.lerp(Color("989786"),.55)
+		if ascii and known: tint = Color(glyphs.PALETTE[tile])
+		if known and not me.visible.has(i): tint = tint.lerp(Color("475c65") if ascii else Color("989786"),.55)
 		var kind := ("sea" if tile==0 else "land") if known else "paper"
 		var depth := p.y+.42
 		piece(kind,p-Vector3.UP*depth*.5,Vector3(.992,depth,.992),tint)
-		if not known: continue
+		if not known or ascii: continue
 		var feature: String = me.seen[i]
 		if not previous_lod and tile in [1,3,5,6,9]:
 			details(p,i,tile,tint)
@@ -201,6 +221,10 @@ func refresh() -> void:
 				piece("roof",home+Vector3.UP*r*1.36,Vector3(r*.86,r*.87,r*.86),roof,PI*.25)
 			piece("trunk",p+Vector3(-.32,.65,0),Vector3(.035,1.3,.035),Color("4b372a"))
 			piece("house",p+Vector3(-.05,1.22,0),Vector3(.57,.33,.06),roof)
+	if ascii:
+		flush(meshes.keys())
+		markers(active)
+		return
 	for c in game.s.nations:
 		if c.defeated or not me.visible.has(c.pos): continue
 		var foot: Vector3 = grid.point(c.pos)+Vector3(.41,.028,.54)

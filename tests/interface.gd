@@ -46,6 +46,7 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	assert(scene.game.me.target=="sail")
+	snapshot("VIEW")
 	scene.menu()
 	scene.queue_free()
 	await process_frame
@@ -58,3 +59,10 @@ func click_button(root_node: Control, title: String) -> void:
 			node.pressed.emit()
 			return
 	assert(false,"Missing button "+title)
+
+func snapshot(tag: String) -> void:
+	if DisplayServer.get_name()!="headless":
+		var picture = root.get_texture().get_image()
+		picture.resize(1104,690)
+		var jpg := Marshalls.raw_to_base64(picture.save_jpg_to_buffer(.87))
+		for i in range(0,jpg.length(),3200): print(tag," ",jpg.substr(i,3200))

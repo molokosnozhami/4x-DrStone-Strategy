@@ -17,6 +17,8 @@ var config := ConfigFile.new()
 func _ready() -> void:
 	setup()
 	add_child(map)
+	add_child(map.glyphs)
+	move_child(map.glyphs,0)
 	map.picked.connect(select)
 	if "--check-campaign" in OS.get_cmdline_user_args():
 		# Exercise the packaged data and scene without touching any save slot.
@@ -38,6 +40,7 @@ func _ready() -> void:
 func menu() -> void:
 	playing = false
 	map.visible = false
+	map.glyphs.hide()
 	map.controls = false
 	reset(true)
 	var left := col(ui,11)
@@ -182,7 +185,10 @@ func center() -> void:
 func select(i: int, order: bool) -> void:
 	selected = i
 	if order:
+		var choices := game.paths(game.me)
+		var walk: Array = [game.me.pos]+choices.get(i,{"route":[]}).route
 		if game.move(game.me,i):
+			map.glyphs.travel_path(walk)
 			game.me.auto = false
 			map.refresh()
 		else: game.notify("Маршрут недоступен. Проверьте запас хода и рельеф.")
@@ -263,7 +269,7 @@ func inspect_cell(body: Control) -> void:
 		var item: String = e.rules.gather[g.tiles[i]]
 		if item: label(body,"Добыча · "+e.resources[item],16)
 		if feature.begins_with("city"): label(body,"Поселение · "+e.civs[int(feature.right(1))].leader,16,GREEN,true)
-		elif feature: label(body,{"statue":"Статуи · 2","ruin":"Руины","camp":"Лагерь Ибары"}[feature],18,OCHRE)
+		elif feature: label(body,{"statue":"Статуи · 2","ruin":"Руины","camp":"Лагерь Ибары","cave":"Горная пещера"}[feature],18,OCHRE)
 		if not visible_now: label(body,"По последним наблюдениям",15)
 	var paths := game.paths(c)
 	if paths.has(i): button(body,"Идти · %d очк."%paths[i].cost,select.bind(i,true),true)
