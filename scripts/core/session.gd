@@ -3,7 +3,7 @@ extends RefCounted
 const Grid = preload("res://scripts/world/grid.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const Director = preload("res://scripts/core/director.gd")
-const DEFAULTS := {"seed":3700,"size_id":0,"kind":0,"player":0,"difficulty":1,
+const DEFAULTS := {"learn":1,"seed":3700,"size_id":0,"kind":0,"player":0,"difficulty":1,
 	"speed":1,"raids":1,"people":1,"events":1,"victory":0}
 var grid := Grid.new()
 var eco := Economy.new()

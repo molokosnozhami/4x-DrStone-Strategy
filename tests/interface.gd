@@ -46,6 +46,9 @@ func run() -> void:
 	scene.end_turn()
 	scene.end_turn()
 	assert(scene.game.me.built.has("saw") and scene.game.me.known.has("fire"))
+	await process_frame
+	await process_frame
+	snapshot("DISCOVERY")
 	scene.load_game(0)
 	assert(scene.game.s.turn==4)
 	scene.map.camera.size=36

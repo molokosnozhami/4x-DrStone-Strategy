@@ -61,7 +61,7 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 func paint(x: float, y: float) -> Array:
-	var dx: float=x/data[3]
+	var dx: float=x/(data[3]*1.18)
 	var a := absf(dx)
 	var style: String=data[2]
 	var suit: String=data[5]
@@ -78,7 +78,7 @@ func paint(x: float, y: float) -> Array:
 		out=[col,"#Xv/"]
 	if suit in ["collar","lab"] and absf(x)>8. and absf(x)<14. and y>9.+absf(x)*.16: out=[accent,"//%"]
 	if r<1. and y<15.-.43*a:
-		out=[skin.darkened(clampf((dx+6.)*.017+maxf(y-7.,0.)*.03,0.,.42)),"+=:.+"]
+		out=[skin.darkened(clampf((dx+6.)*.017+maxf(y-7.,0.)*.03,0.,.42)),"@@##%++"]
 		if a>11. or y>13.-.43*a: out=[skin.darkened(.48),"/#"]
 		var slope: float=[0.,.18,-.21,.28,.05,.22,-.18][mood]
 		var eye_y: float=1.+slope*(a-5.)+data[4]*.21
@@ -115,6 +115,7 @@ func paint(x: float, y: float) -> Array:
 	if strand:
 		var shadow := clampf(.27+.018*x+.15*sin(x*1.12+y*.4),0.,.65)
 		if style=="split" and x>0.: shadow=.84
+		if style=="spikes" and y< -13.: shadow=.12
 		if style=="melon" and int(absf(x))%5<2: shadow=.52
 		out=[hair.darkened(shadow),"@%#/"]
 	if style=="crown" and absf(x)<15. and y< -6. and y> -19.+absf(sin(x*.52))*6.: out=[accent,"*+X"]
@@ -160,4 +161,6 @@ func _draw() -> void:
 			tint=Color("7e969f")
 			if int(xy.x+xy.y*.46)%7==0: ch="/"; tint=tint.darkened(.72)
 			if transform_kind=="revive": pos.y+=progress*progress*unit*23.*(1.+sin(xy.x))
-		draw_char(font,pos,ch,maxi(5,roundi(unit*1.26)),tint)
+		if unit>=3.:
+			draw_rect(Rect2(pos-Vector2(0,unit*.85),Vector2(.65,1.)*unit),Color(tint,.21))
+		draw_char(font,pos,ch,maxi(4,roundi(unit*1.31)),tint)

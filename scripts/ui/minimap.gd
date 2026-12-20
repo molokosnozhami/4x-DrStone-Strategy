@@ -9,9 +9,9 @@ func setup(view: Node3D) -> void:
 	mouse_default_cursor_shape = CURSOR_CROSS
 	var g: RefCounted = view.grid
 	var img := Image.create(g.width,g.height,false,Image.FORMAT_RGB8)
-	img.fill(Color("d7cba8"))
+	img.fill(Color("071725"))
 	for i in view.game.me.seen:
-		img.set_pixel(i%g.width,i/g.width,Color(g.COLORS[g.tiles[i]]))
+		img.set_pixel(i%g.width,i/g.width,Color(view.glyphs.PALETTE[g.tiles[i]]))
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	chart = ImageTexture.create_from_image(img)
 

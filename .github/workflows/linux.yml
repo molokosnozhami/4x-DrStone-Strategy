@@ -48,3 +48,11 @@ jobs:
         with:
           name: StoneAtlas-linux
           path: StoneAtlas-linux.tar.gz
+      - name: Arch Linux desktop backends
+        run: |
+          docker build -t atlas-test - <<'DOCKER'
+          FROM archlinux:base
+          RUN pacman -Syu --noconfirm --needed weston xorg-server-xvfb xorg-xauth mesa libglvnd libxcursor libxinerama libxrandr libxi libxkbcommon fontconfig ttf-dejavu
+          USER 1000:1000
+          DOCKER
+          docker run --rm --network none -v "$PWD/build:/game:ro" -v "$PWD/tests:/checks:ro" atlas-test bash /checks/desktop.sh

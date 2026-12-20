@@ -226,7 +226,13 @@ func refresh() -> void:
 		markers(active)
 		return
 	for c in game.s.nations:
-		if c.defeated or not me.visible.has(c.pos): continue
+		if c.defeated: continue
+		for u in c.units:
+			if not me.visible.has(u.pos): continue
+			var base: Vector3=grid.point(u.pos)
+			piece("trunk",base+Vector3.UP*.45,Vector3(.28,.86,.27),Color(game.eco.civs[c.id].color))
+			piece("peak",base+Vector3.UP,Vector3(.35,.34,.35),Color("ffcc78"))
+		if not me.visible.has(c.pos): continue
 		var foot: Vector3 = grid.point(c.pos)+Vector3(.41,.028,.54)
 		var unit: Vector3 = foot+Vector3.UP*.48
 		piece("trunk",foot,Vector3(.32,.08,.32),Color("143139"))
@@ -241,7 +247,7 @@ func refresh() -> void:
 		if c.id==me.id:
 			piece("star",unit+Vector3.UP*1.03,Vector3(.26,-.37,.26),Color("ffb329"))
 	for h in game.s.heroes:
-		if h.owner<0 and h.wake<=game.s.turn and me.visible.has(h.pos):
+		if h.captor<0 and h.owner<0 and h.wake<=game.s.turn and me.visible.has(h.pos):
 			var at: Vector3 = grid.point(h.pos)+Vector3(-.33,1.10,0)
 			piece("star",at,Vector3(.26,.55,.26),Color("ffd365"))
 			piece("trunk",at-Vector3.UP*.36,Vector3(.15,.43,.15),Color("89395c"))

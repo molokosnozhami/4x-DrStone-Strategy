@@ -6,6 +6,7 @@ const Map = preload("res://scripts/ui/minimap.gd")
 const Grid = preload("res://scripts/world/grid.gd")
 const Saves = preload("res://scripts/core/saves.gd")
 var command := preload("res://scripts/ui/command.gd").new()
+var soundtrack := preload("res://scripts/core/music.gd").new()
 var saves := Saves.new()
 var game := Session.new()
 var map := Atlas.new()
@@ -19,6 +20,7 @@ var config := ConfigFile.new()
 
 func _ready() -> void:
 	setup()
+	add_child(soundtrack)
 	add_child(map)
 	add_child(map.glyphs)
 	move_child(map.glyphs,0)
@@ -44,6 +46,7 @@ func _ready() -> void:
 
 func menu() -> void:
 	playing = false
+	soundtrack.change(0,prefs.audio>0)
 	map.visible = false
 	map.glyphs.hide()
 	map.controls = false
@@ -95,7 +98,7 @@ func setup_run() -> void:
 			cell.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(cell,"scale",Vector2.ONE,.27)
 	var options := {
 		"size_id":["Размер",["40 × 30","80 × 60","120 × 90","160 × 120"]],
-		"kind":["Мир",Grid.TYPES],"difficulty":["Сложность",["Легко","Обычно","Трудно"]],
+		"learn":["Подсказки",["Выкл.","Вкл."]],"kind":["Мир",Grid.TYPES],"difficulty":["Сложность",["Легко","Обычно","Трудно"]],
 		"speed":["Темп",["Быстрый","Обычный","Медленный"]],
 		"raids":["Набеги Ибары",["Без набегов","Раз в 9 ходов","Раз в 5 ходов"]],
 		"people":["Независимые специалисты",["3","6","9","13"]],
@@ -121,6 +124,7 @@ func choose_civ(index: int) -> void:
 	setup_run()
 
 func apply_look() -> void:
+	soundtrack.change(game.me.known.size() if playing else 0,prefs.audio>0)
 	map.ascii=prefs.style==0
 	map.glyphs.quality=0 if prefs.lite else prefs.quality
 	map.density=[.7,1.,1.4][prefs.density]
@@ -144,6 +148,7 @@ func new_game() -> void:
 func enter(session: RefCounted) -> void:
 	game = session
 	command.connect_session(self)
+	soundtrack.change(game.me.known.size(),prefs.audio>0)
 	playing = true
 	map.visible = true
 	map.attach(game)
@@ -161,6 +166,7 @@ func open_book(title: String) -> void:
 func settings() -> void:
 	open_book("Настройки")
 	var video := {
+		"audio":["Музыка и эффекты",["Нет","Да"]],
 		"style":["Карта",["Живой ASCII","Классическая 3D"]],
 		"blur":["Размытие стекла",["Нет","Мягкое","Среднее","Глубокое"]],
 		"alpha":["Прозрачность",["Низкая","Средняя","Высокая"]],
@@ -196,7 +202,9 @@ func guide() -> void:
 		["03   Встречи","Золотые кристаллы отмечают свободных специалистов. Подойдите на соседнюю клетку. Подарок повышает шанс найма. Красный лагерь можно атаковать раз за ход. В своём поселении отряд лечится."],
 		["04   Возрождение","После оптики стройте лабораторию и исследуйте возрождение. Она начнёт превращать стекло в эликсир. Выберите профессию в разделе хозяйства. Следите за жильём и едой."],
 		["05   Победа","По умолчанию побеждает первый, кто раскроет тайну окаменения или возродит 20 жителей при стабильности от 80 и запасе пищи. После 150 ходов сравниваются очки. Потеря отряда или нулевая стабильность означают поражение."],
-		["06   Клавиши","Пробел — ход · F — отряд · N — наука · B — хозяйство · F5 / F9 — быстрая запись и загрузка · Esc — меню. Автосохранение обновляется при старте игры и после каждого хода."]]:
+		["06   Новые пути к победе","Мировой союз требует соглашений с обеими державами. Военная победа наступает после выбытия соперников. Для промышленной соедините два внешних склада со столицей, постройте завод электроники и накопите 30 схем и 30 деталей."],
+		["07   Остров","Морской отряд строится после паруса в прибрежном городе. Каждые 40 ходов Ибара посылает импульс. Запасите 4 стекла для отражения или уничтожьте цитадель на северном острове."],
+		["08   Клавиши","Пробел — ход · F — отряд · N — наука · B — хозяйство · F5 / F9 — быстрая запись и загрузка · Esc — меню. Автосохранение обновляется при старте игры и после каждого хода."]]:
 		label(page,pair[0],21,GREEN)
 		label(page,pair[1],17,INK,true)
 
@@ -237,6 +245,7 @@ func select(i: int, order: bool) -> void:
 		var choices := game.paths(game.me)
 		var walk: Array = [game.me.pos]+choices.get(i,{"route":[]}).route
 		if game.move(game.me,i):
+		soundtrack.cue(370)
 			map.glyphs.travel_path(walk)
 			game.me.auto = false
 			map.refresh()
@@ -244,11 +253,31 @@ func select(i: int, order: bool) -> void:
 	hud()
 
 func end_turn() -> void:
+	var project: String=game.me.research
+	var old_hp: int=game.me.hp
+	var built: int=game.me.built.size()
 	game.next_turn()
+	soundtrack.change(game.me.known.size(),prefs.audio>0)
+	soundtrack.cue(220 if game.me.hp>=old_hp else 110)
+	if game.me.hp<old_hp: map.glyphs.effect("hurt")
+	elif built<game.me.built.size(): map.glyphs.effect("build")
 	selected = game.me.pos
 	map.refresh()
 	save_game(0,false)
 	hud()
+	if modal==null and project and project in game.me.known: discovery(project)
+
+func discovery(key: String) -> void:
+	soundtrack.cue(880)
+	open_book("Открытие   /   "+game.eco.tech[key].name)
+	var scene := preload("res://scripts/ui/blueprint.gd").new()
+	scene.key=key
+	scene.moving=prefs.motion>0
+	scene.custom_minimum_size.y=310
+	page.add_child(scene)
+	label(page,game.eco.tech[key].effect,22,GREEN,true)
+	button(page,"Научная сеть",science)
+	button(page,"К экспедиции",hud,true)
 
 func hud() -> void:
 	reset(false)
@@ -256,7 +285,8 @@ func hud() -> void:
 	var c := game.me
 	var e := game.eco
 	map.markers(selected)
-	var top := panel(ui,PAPER,10)
+	var epoch: int=mini(3,c.known.size()/3)
+	var top := panel(ui,[PAPER,Color("112836"),Color("17344a"),Color("242247")][epoch],10)
 	anchor(top,0,0,16,12,-16,88)
 	top.anchor_right=1
 	var bar := row(top,8)
@@ -292,6 +322,13 @@ func hud() -> void:
 	grow(button(more,"?",guide,false,"Справочник"))
 	var diary := scroll(field)
 	label(diary,"ПОЛЕВОЙ ЖУРНАЛ",15,OCHRE)
+	if game.s.options.get("learn",1)==1:
+		var step:=lesson()
+		if step:
+			var note:=label(diary,step,15,BLUE,true)
+			if prefs.motion:
+				note.modulate.a=.4
+				note.create_tween().tween_property(note,"modulate:a",1.,.26)
 	if save_error: label(diary,save_error,16,OCHRE,true)
 	for message in game.s.news.slice(0,8): label(diary,message,15,INK,true)
 	var right := panel(ui)
@@ -321,6 +358,19 @@ func hud() -> void:
 	elif game.s.medusa==1: command.island()
 	elif game.s.event>=0: event_dialog()
 
+func lesson() -> String:
+	var c:=game.me
+	if not c.cities: return "01   Справа нажмите «Основать поселение»."
+	if not c.built and not c.queue: return "02   Нажмите B и закажите лесопилку."
+	if not c.research and not c.known: return "03   Нажмите N и начните обжиг."
+	if not c.known: return "04   Исследуйте белые точки правой кнопкой и завершайте ходы пробелом."
+	if "kiln" not in c.built: return "05   Закажите стекольную печь. Для оптики понадобится стекло."
+	if "optics" not in c.known: return "06   Изучите оптику и постройте лабораторию."
+	if "lab" not in c.built: return "07   Постройте лабораторию в хозяйстве."
+	if "revival" not in c.known: return "08   Начните изучать возрождение."
+	if not c.revived: return "09   Назначьте профессию нового жителя в хозяйстве."
+	return ""
+
 func toggle_panels() -> void:
 	compact=not compact
 	hud()
@@ -344,6 +394,7 @@ func inspect_cell(body: Control) -> void:
 	var paths := game.paths(c)
 	if paths.has(i): button(body,"Идти · %d очк."%paths[i].cost,select.bind(i,true),true)
 	if visible_now and game.s.forts.has(i):
+		if i==game.s.island: label(body,"Островная столица Ибары",16,OCHRE,true)
 		label(body,"Прочность · %d"%game.s.forts[i])
 	for p in g.near(c.pos):
 		if game.s.forts.has(p):
@@ -372,6 +423,7 @@ func found() -> void:
 	center()
 
 func attack(p: int) -> void:
+	soundtrack.cue(123)
 	game.strike(game.me,p)
 	map.glyphs.effect("attack" if game.s.forts.has(p) else "win")
 	map.refresh()
@@ -483,6 +535,7 @@ func assign(key: String) -> void:
 
 func revive(job: String) -> void:
 	if game.eco.revive(game.me,job):
+		soundtrack.cue(700)
 		map.glyphs.effect("revive")
 		open_book("Пробуждение   /   "+job)
 		var face:=portrait(page,{"Рабочий":7,"Фермер":11,"Учёный":10,"Инженер":5}[job],370,1)
