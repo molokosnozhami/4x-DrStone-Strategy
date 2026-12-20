@@ -12,6 +12,7 @@ func setup(view: Node3D) -> void:
 	img.fill(Color("d7cba8"))
 	for i in view.game.me.seen:
 		img.set_pixel(i%g.width,i/g.width,Color(g.COLORS[g.tiles[i]]))
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	chart = ImageTexture.create_from_image(img)
 
 func _draw() -> void:

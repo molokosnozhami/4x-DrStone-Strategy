@@ -269,8 +269,8 @@ func inspect_cell(body: Control) -> void:
 			button(body,"Дать 5 пищи · %d%%"%game.chance(c,h,true),hire.bind(h,true),true,"",c.stock.food>=5)
 	body.add_child(HSeparator.new())
 	label(body,"ПРИКАЗЫ ОТРЯДУ",15,OCHRE)
-	if c.cities.size()<4:
-		button(body,"Основать поселение",found,true,"В текущей клетке отряда",game.can_found(c))
+	if c.cities.size()<4 and c.pos not in c.cities:
+		button(body,"Основать у отряда" if c.cities else "Основать поселение",found,true,"В текущей клетке отряда",game.can_found(c))
 		if c.cities: label(body,"15 дерева · 10 камня · 10 пищи\nМежду городами от 5 клеток",15)
 	button(body,e.civs[c.id].ability+(" · %d"%c.cool if c.cool else ""),use_skill,false,e.civs[c.id].description,c.cool==0)
 	label(body,e.civs[c.id].description,15,INK,true)
@@ -300,24 +300,31 @@ func science() -> void:
 	var c := game.me
 	var chain := []
 	e.chain(c.target,chain)
+	var network := preload("res://scripts/ui/network.gd").new()
+	page.add_child(network)
+	network.setup(self,game,chain)
+	label(page,"Щёлкните по открытию, чтобы закрепить цель. Зелёный — изучено, золотой — доступно, серый — нужны условия.",15,INK,true)
 	var names := PackedStringArray()
 	for k in chain: names.append(e.tech[k].name)
 	label(page,"Цель   /   "+" → ".join(names),18,GREEN,true)
-	for k in e.tech:
+	var order_keys := chain.duplicate()
+	for key in e.tech:
+		if key not in order_keys: order_keys.append(key)
+	for k in order_keys:
+		if k in c.known: continue
 		var t: Dictionary = e.tech[k]
 		var missing := e.missing(c,k,true)
-		var taken: bool = k in c.known
 		var active: bool = c.research==k
-		var color := Color("c6e5bb") if taken else (Color("ffe2a0") if not missing or active else Color("e2dfd3"))
+		var color := (Color("ffe2a0") if not missing or active else Color("e2dfd3"))
 		var card := col(panel(page,color))
 		var line := row(card)
 		grow(label(line,t.name,20))
 		button(line,"Цель" if c.target==k else "Закрепить",pin.bind(k),false,"",c.target!=k)
 		var cost := ceilf(t.points*e.speed)
-		var title := "Открыто" if taken else ("Опыт · %d/%d"%[c.points,cost] if active else "Изучить · %d ход."%ceili(cost/e.science(c)))
-		button(line,title,order.bind(k,true),true,missing,not taken and not missing and not c.research)
+		var title := ("Опыт · %d/%d"%[c.points,cost] if active else "Изучить · %d ход."%ceili(cost/e.science(c)))
+		button(line,title,order.bind(k,true),true,missing,not missing and not c.research)
 		label(card,t.effect,16,GREEN,true)
-		if not taken and not active:
+		if not active:
 			label(card,"Расход · "+e.describe(t.cost),16,INK,true)
 			if missing: label(card,"Требуется · "+missing,16,OCHRE,true)
 

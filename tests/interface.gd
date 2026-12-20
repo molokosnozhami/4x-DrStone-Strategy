@@ -8,16 +8,24 @@ func run() -> void:
 	var scene = load("res://scenes/atlas.tscn").instantiate()
 	root.add_child(scene)
 	await process_frame
-	scene.setup_run()
 	await process_frame
-	scene.new_game()
+	snapshot("GLOBE")
+	click_button(scene.ui,"Новая игра")
+	await process_frame
+	await process_frame
+	snapshot("SETUP")
+	click_button(scene.ui,"Открыть атлас")
 	await process_frame
 	var first: int = scene.game.me.pos
 	assert(scene.map.pick(scene.map.camera.unproject_position(scene.game.grid.point(first)))==first)
-	scene.found()
-	scene.economy()
+	click_button(scene.ui,"Основать поселение")
+	click_button(scene.ui,"Хозяйство    B")
 	scene.order("saw",false)
-	scene.science()
+	scene.resume()
+	click_button(scene.ui,"Наука    N")
+	await process_frame
+	await process_frame
+	snapshot("TECH")
 	scene.order("fire",true)
 	scene.diplomacy()
 	scene.guide()
@@ -38,13 +46,23 @@ func run() -> void:
 	scene.map.position_camera()
 	await process_frame
 	await process_frame
-	if DisplayServer.get_name()!="headless":
-		var picture = root.get_texture().get_image()
-		picture.resize(960,600)
-		var jpg := Marshalls.raw_to_base64(picture.save_jpg_to_buffer(.82))
-		for i in range(0,jpg.length(),3200): print("VIEW ",jpg.substr(i,3200))
+	snapshot("VIEW")
 	scene.menu()
 	scene.queue_free()
 	await process_frame
 	print("ATLAS_UI_OK")
 	quit()
+
+func snapshot(tag: String) -> void:
+	if DisplayServer.get_name()!="headless":
+		var picture = root.get_texture().get_image()
+		picture.resize(960,600)
+		var jpg := Marshalls.raw_to_base64(picture.save_jpg_to_buffer(.82))
+		for i in range(0,jpg.length(),3200): print(tag," ",jpg.substr(i,3200))
+
+func click_button(root_node: Control, title: String) -> void:
+	for node in root_node.find_children("*","Button",true,false):
+		if node.text==title and node.is_visible_in_tree() and not node.disabled:
+			node.pressed.emit()
+			return
+	assert(false,"Missing button "+title)

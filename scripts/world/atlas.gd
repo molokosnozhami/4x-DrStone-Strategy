@@ -26,10 +26,15 @@ func _ready() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("dfd6b7")
 	camera.environment = env
-	for key in ["land","paper","sea","trunk","peak","tree","roof","house","ring","star"]:
+	for key in ["land","paper","sea","trunk","peak","tree","roof","house","ring","star","rock","shade","grass"]:
 		var shape: Mesh
 		match key:
 			"house": shape = BoxMesh.new()
+			"rock":
+				var stone := SphereMesh.new()
+				stone.radial_segments = 6
+				stone.rings = 3
+				shape = stone
 			"ring":
 				var ring := TorusMesh.new()
 				ring.inner_radius = 0.86
@@ -42,7 +47,7 @@ func _ready() -> void:
 				cylinder.radial_segments = 4 if key=="roof" else 6
 				cylinder.rings = 0
 				cylinder.height = 1
-				cylinder.top_radius = 0 if key in ["peak","roof","tree","star"] else 1
+				cylinder.top_radius = 0 if key in ["peak","roof","tree","star","grass"] else 1
 				cylinder.bottom_radius = 1
 				shape = cylinder
 		var material := ShaderMaterial.new()
@@ -164,6 +169,10 @@ func refresh() -> void:
 		piece(kind,p-Vector3.UP*depth*.5,Vector3(.992,depth,.992),tint)
 		if not known: continue
 		var feature: String = me.seen[i]
+		if not previous_lod and tile in [1,3,5,6,9]:
+			details(p,i,tile,tint)
+		if feature!="" or tile in [2,8,4]:
+			piece("shade",p+Vector3(.07,.008,.04),Vector3(.76,.009,.64),tint.darkened(.24))
 		if feature=="" and tile in [2,8] and trees:
 			for n in (1 if previous_lod else 4):
 				var t: Vector3 = p+Vector3(.39,0,0).rotated(Vector3.UP,1.57*n+i)
@@ -194,12 +203,19 @@ func refresh() -> void:
 			piece("house",p+Vector3(-.05,1.22,0),Vector3(.57,.33,.06),roof)
 	for c in game.s.nations:
 		if c.defeated or not me.visible.has(c.pos): continue
-		var unit: Vector3 = grid.point(c.pos)+Vector3(.3,1.15,.22)
+		var foot: Vector3 = grid.point(c.pos)+Vector3(.41,.028,.54)
+		var unit: Vector3 = foot+Vector3.UP*.48
+		piece("trunk",foot,Vector3(.32,.08,.32),Color("143139"))
+		piece("trunk",foot+Vector3.UP*.06,Vector3(.265,.055,.265),Color("ffcc63"))
+		for dx in [-.09,.09]:
+			piece("trunk",foot+Vector3(dx,.19,0),Vector3(.065,.19,.075),Color("492c27"))
 		var color := Color(game.eco.civs[c.id].color)
-		piece("trunk",unit,Vector3(.22,.50,.22),color)
-		piece("trunk",unit+Vector3.UP*.34,Vector3(.17,.24,.17),Color("ffda9d"))
-		piece("peak",unit+Vector3.UP*.53,Vector3(.31,.25,.31),color)
-		if c.id==me.id: piece("star",unit+Vector3.UP*.96,Vector3(.2,.35,.2),Color("ffca48"))
+		piece("trunk",unit,Vector3(.22,.42,.22),color)
+		piece("trunk",unit+Vector3.UP*.32,Vector3(.17,.24,.17),Color("ffda9d"))
+		piece("peak",unit+Vector3.UP*.50,Vector3(.31,.25,.31),Color("ffde89"))
+		piece("house",unit+Vector3(.20,.05,0),Vector3(.13,.25,.24),Color("743b25"))
+		if c.id==me.id:
+			piece("star",unit+Vector3.UP*1.03,Vector3(.26,-.37,.26),Color("ffb329"))
 	for h in game.s.heroes:
 		if h.owner<0 and h.wake<=game.s.turn and me.visible.has(h.pos):
 			var at: Vector3 = grid.point(h.pos)+Vector3(-.33,1.10,0)
@@ -207,3 +223,22 @@ func refresh() -> void:
 			piece("trunk",at-Vector3.UP*.36,Vector3(.15,.43,.15),Color("89395c"))
 	flush(meshes.keys())
 	markers(active)
+
+func details(p: Vector3, index: int, tile: int, tint: Color) -> void:
+	# A stable local pattern keeps decorative variation out of the simulation RNG.
+	for patch in 3:
+		var angle := index*.79+patch*2.08
+		var at := p+Vector3(.47+.11*sin(index*3.1+patch),0,0).rotated(Vector3.UP,angle)
+		if tile==3:
+			var size_factor := .15+.15*absf(sin(angle))
+			piece("rock",at,Vector3(size_factor*1.65,size_factor,size_factor),Color("968163"),angle)
+			piece("rock",at+Vector3(.15,0,.1),Vector3(.21,.17,.22),Color("d4b37a"))
+		elif tile==5:
+			piece("rock",at,Vector3(.55,.056,.12),Color("f0cf88"),.32)
+		else:
+			piece("shade",at,Vector3(.19,.012,.12),tint.darkened(.1),angle)
+			for j in 3:
+				var pos := at+Vector3((j-1)*.067,.064,0).rotated(Vector3.UP,angle)
+				piece("grass",pos,Vector3(.048,.12+.07*sin(j+angle),.05),Color("6d9954") if j!=1 else Color("cee083"))
+			if (index+patch)%7==0:
+				piece("rock",at+Vector3.UP*.17,Vector3(.10,.09,.10),Color("fff4bc"))
