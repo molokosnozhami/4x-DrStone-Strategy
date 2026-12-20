@@ -74,7 +74,7 @@ func generate(options: Dictionary, rng: RandomNumberGenerator) -> void:
 		var u := 2.0*x/(width-1)-1
 		var v := 2.0*y/(height-1)-1
 		var coast := maxf(absf(u),absf(v))
-		var h := altitude.get_noise_2d(x,y) + [0.15,0.37,0.02][kind] - 1.1*pow(coast,8)
+		var h: float = altitude.get_noise_2d(x,y) + [0.15,0.37,0.02][kind] - 1.1*pow(coast,8)
 		var m := wet.get_noise_2d(x,y)
 		var heat := 1.0-absf(v)-0.25*h
 		var biome := 1

@@ -1,0 +1,11 @@
+[
+ {"name":"Челси","skill":"Картограф","stat":"vision","value":2,"likes":0},
+ {"name":"Касэки","skill":"Мастер","stat":"work","value":3,"likes":1},
+ {"name":"Кохаку","skill":"Воительница","stat":"attack","value":9,"likes":2},
+ {"name":"Хром","skill":"Минералог","stat":"science","value":4,"likes":0},
+ {"name":"Франсуа","skill":"Повар","stat":"food","value":5,"likes":1},
+ {"name":"Укё","skill":"Следопыт","stat":"vision","value":1,"likes":2},
+ {"name":"Сай","skill":"Математик","stat":"science","value":5,"likes":1},
+ {"name":"Тайдзю","skill":"Земледелец","stat":"food","value":4,"likes":2},
+ {"name":"Юдзуриха","skill":"Реставратор","stat":"work","value":2,"likes":0}
+]

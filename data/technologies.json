@@ -1,0 +1,13 @@
+{
+ "fire":{"name":"Обжиг","prev":[],"building":"","cost":{"wood":2},"points":8,"effect":"Стекольная печь, шахта"},
+ "sail":{"name":"Парус","prev":[],"building":"saw","cost":{"plank":3},"points":12,"effect":"Пересечение моря"},
+ "optics":{"name":"Оптика","prev":["fire"],"building":"kiln","cost":{"glass":3},"points":15,"effect":"Лаборатория и +1 к обзору"},
+ "metal":{"name":"Металлургия","prev":["fire"],"building":"mine","cost":{"ore":4},"points":18,"effect":"Литейная"},
+ "revival":{"name":"Возрождение","prev":["optics"],"building":"lab","cost":{"glass":4},"points":25,"effect":"Эликсир и пробуждение жителей"},
+ "gears":{"name":"Механика","prev":["metal"],"building":"forge","cost":{"metal":5},"points":30,"effect":"Механический цех"},
+ "power":{"name":"Электричество","prev":["gears","optics"],"building":"mill","cost":{"parts":6,"glass":4},"points":48,"job":"Инженер","effect":"Гидростанция"},
+ "radio":{"name":"Радиосвязь","prev":["power","metal"],"building":"plant","cost":{"parts":8,"metal":6,"glass":5},"points":72,"job":"Учёный","effect":"Электроника и +1 к обзору"},
+ "computer":{"name":"Вычислитель","prev":["radio"],"building":"array","cost":{"chip":6},"points":95,"job":"Инженер","effect":"Расчёт траектории, +4 науки"},
+ "flight":{"name":"Ракетный полёт","prev":["gears","computer"],"building":"mill","cost":{"chip":8,"parts":18},"points":150,"job":"Инженер","effect":"Космодром"},
+ "moon":{"name":"Тайна окаменения","prev":["flight","revival"],"building":"pad","cost":{"chip":18,"parts":24},"points":260,"job":"Учёный","effect":"Лунная экспедиция и научная победа"}
+}

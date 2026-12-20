@@ -1,0 +1,13 @@
+{
+ "farm":{"name":"Террасные поля","tech":"","cost":{"wood":3},"time":5,"in":{},"out":{"food":6}},
+ "saw":{"name":"Лесопилка","tech":"","cost":{"wood":4,"stone":2},"time":6,"in":{"wood":2},"out":{"plank":2}},
+ "housing":{"name":"Жилой квартал","tech":"","cost":{"wood":5,"stone":3},"time":7,"in":{},"out":{},"effect":"+6 мест"},
+ "kiln":{"name":"Стекольная печь","tech":"fire","cost":{"stone":5,"wood":3},"time":7,"in":{"sand":2},"out":{"glass":2}},
+ "mine":{"name":"Шахта","tech":"fire","cost":{"plank":4,"stone":4},"time":9,"in":{},"out":{"ore":3}},
+ "lab":{"name":"Лаборатория","tech":"optics","cost":{"glass":5,"plank":4},"time":10,"in":{"glass":1},"out":{"serum":1},"effect":"+3 науки · эликсир после открытия возрождения"},
+ "forge":{"name":"Литейная","tech":"metal","cost":{"ore":3,"plank":5},"time":11,"in":{"ore":2},"out":{"metal":2},"effect":"+6 к атаке"},
+ "mill":{"name":"Механический цех","tech":"gears","cost":{"metal":7,"plank":6},"time":14,"in":{"metal":1},"out":{"parts":2},"effect":"+2 труда"},
+ "plant":{"name":"Гидростанция","tech":"power","cost":{"parts":8,"metal":8},"time":16,"in":{},"out":{},"effect":"+8 энергии · +3 науки"},
+ "array":{"name":"Завод электроники","tech":"radio","cost":{"glass":10,"parts":10},"time":20,"in":{"parts":1,"glass":1},"out":{"chip":1}},
+ "pad":{"name":"Космодром","tech":"flight","cost":{"chip":12,"parts":24,"metal":20},"time":32,"in":{},"out":{},"effect":"Открывает лунную экспедицию"}
+}

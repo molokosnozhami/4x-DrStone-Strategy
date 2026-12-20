@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Install Godot 4.5.1
@@ -33,7 +33,7 @@ jobs:
           godot --headless --export-release Linux
           build/StoneAtlas.x86_64 --headless --quit-after 5
           tar -czf StoneAtlas-linux.tar.gz -C build StoneAtlas.x86_64
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: hashFiles('StoneAtlas-linux.tar.gz') != ''
         with:
           name: StoneAtlas-linux
