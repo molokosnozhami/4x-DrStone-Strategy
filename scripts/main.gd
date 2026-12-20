@@ -1,8 +1,446 @@
-extends Node
+extends "res://scripts/ui/kit.gd"
+
+const Session = preload("res://scripts/core/session.gd")
+const Atlas = preload("res://scripts/world/atlas.gd")
+const Map = preload("res://scripts/ui/minimap.gd")
+const Grid = preload("res://scripts/world/grid.gd")
+const Saves = preload("res://scripts/core/saves.gd")
+var saves := Saves.new()
+var game := Session.new()
+var map := Atlas.new()
+var opts: Dictionary = Session.DEFAULTS.duplicate()
+var playing := false
+var selected := -1
+var save_error := ""
+var config := ConfigFile.new()
 
 func _ready() -> void:
-	var paper := ColorRect.new()
-	paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	paper.material = ShaderMaterial.new()
-	paper.material.shader = preload("res://shaders/globe.gdshader")
-	add_child(paper)
+	setup()
+	add_child(map)
+	map.picked.connect(select)
+	config.load("user://settings.cfg")
+	scale_ui = config.get_value("video","scale",1.0)
+	map.trees = config.get_value("video","trees",true)
+	menu()
+
+func menu() -> void:
+	playing = false
+	map.visible = false
+	map.controls = false
+	reset(true)
+	var left := col(ui,11)
+	anchor(left,0,.5,90,-340,585,340)
+	label(left,"ПОЛЕВОЙ  АТЛАС      /      ВЫПУСК  01",17,OCHRE)
+	label(left,"DR. STONE",74)
+	label(left,"REBIRTH OF CIVILIZATION",25,GREEN)
+	label(left,"Спустя 3 700 лет после окаменения",19)
+	left.add_child(HSeparator.new())
+	var latest := -1
+	var stamp := ""
+	for i in Saves.SLOTS.size():
+		var meta := saves.preview(i)
+		if not meta.is_empty() and meta.time>=stamp:
+			latest = i
+			stamp = meta.time
+	button(left,"Новая игра",setup_run,true)
+	button(left,"Продолжить",load_game.bind(latest),false,"Последняя запись",latest>=0)
+	button(left,"Загрузить игру",slots)
+	button(left,"Энциклопедия",guide)
+	button(left,"Настройки",settings)
+	button(left,"Об игре",about)
+	button(left,"Выход",get_tree().quit)
+	label(left,"ЗЕМЛЯ     /     23° 26′     /     1 а. е.",15,OCHRE)
+	if save_error!="": label(left,save_error,16,OCHRE)
+
+func setup_run() -> void:
+	dialog("Новая экспедиция",menu,865,810)
+	var names := []
+	for nation in game.eco.civs: names.append(nation.name)
+	choice(page,"Цивилизация",names,opts.player,func(i): opts.player=i; setup_run())
+	var civ: Dictionary = game.eco.civs[opts.player]
+	var detail := col(panel(page,Color(civ.color).lerp(PAPER,.82)))
+	label(detail,civ.leader+"   /   "+civ.ability,22)
+	label(detail,civ.description,17,INK,true)
+	var options := {
+		"size_id":["Размер",["40 × 30","80 × 60","120 × 90","160 × 120"]],
+		"kind":["Мир",Grid.TYPES],"difficulty":["Сложность",["Легко","Обычно","Трудно"]],
+		"speed":["Темп",["Быстрый","Обычный","Медленный"]],
+		"raids":["Набеги Ибары",["Без набегов","Раз в 9 ходов","Раз в 5 ходов"]],
+		"people":["Независимые специалисты",["3","6","9"]],
+		"events":["Мировые события",["Нет","Раз в 12 ходов","Раз в 6 ходов"]],
+		"victory":["Победа",["Все цели","Очки за 150 ходов","Наука или возрождение"]]}
+	for k in options:
+		choice(page,options[k][0],options[k][1],opts[k],func(i): opts[k]=i)
+	var line := row(page)
+	grow(label(line,"Зерно мира"))
+	var input := LineEdit.new()
+	line.add_child(input)
+	input.custom_minimum_size.x = 190
+	input.text = str(opts.seed)
+	input.text_changed.connect(func(t): opts.seed=t.to_int() if t.is_valid_int() else t.hash())
+	button(line,"Случайно",func(): opts.seed=randi(); input.text=str(opts.seed))
+	button(page,"Открыть атлас   →",new_game,true)
+
+func new_game() -> void:
+	var fresh := Session.new()
+	fresh.start(opts)
+	enter(fresh)
+	save_game(0,false)
+
+func enter(session: RefCounted) -> void:
+	game = session
+	playing = true
+	map.visible = true
+	map.attach(game)
+	selected = game.me.pos
+	hud()
+
+func resume() -> void:
+	if playing: hud()
+	else: menu()
+
+func open_book(title: String) -> void:
+	map.controls = false
+	dialog(title,resume)
+
+func settings() -> void:
+	open_book("Настройки")
+	choice(page,"Масштаб текста",["90%","100%","110%"],roundi((scale_ui-.9)*10),func(i):
+		scale_ui = .9+.1*i
+		config.set_value("video","scale",scale_ui)
+		config.save("user://settings.cfg")
+		settings())
+	choice(page,"Растительность",["Выкл.","Вкл."],int(map.trees),func(i):
+		map.trees=bool(i)
+		config.set_value("video","trees",map.trees)
+		config.save("user://settings.cfg")
+		if playing: map.refresh())
+	button(page,"Переключить полный экран",func():
+		var full := DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN))
+
+func about() -> void:
+	open_book("Об игре")
+	label(page,"Dr. Stone · Rebirth of Civilization",24,GREEN)
+	label(page,"Неофициальная одиночная стратегия. Версия 0.1. Процедурная графика и локальная симуляция на Godot 4. Исходный код распространяется по GPLv3.",18,INK,true)
+
+func guide() -> void:
+	open_book("Полевой справочник")
+	for pair in [
+		["01   Первые шаги","Основать поселение → заказать лесопилку → начать обжиг. Завершайте ходы. Стройте печь для стекла, шахту для руды и ферму для еды. Для следующих поселений отойдите на 5 клеток от любого города."],
+		["02   Разведка","WASD или средняя кнопка мыши — карта, Q/E — поворот, колесо — масштаб. ЛКМ выбирает клетку, ПКМ ведёт отряд по точкам. Море доступно после паруса. Горы непроходимы. В руинах есть припасы, у статуй — люди."],
+		["03   Встречи","Золотые кристаллы отмечают свободных специалистов. Подойдите на соседнюю клетку. Подарок повышает шанс найма. Красный лагерь можно атаковать раз за ход. В своём поселении отряд лечится."],
+		["04   Возрождение","После оптики стройте лабораторию и исследуйте возрождение. Она начнёт превращать стекло в эликсир. Выберите профессию в разделе хозяйства. Следите за жильём и едой."],
+		["05   Победа","По умолчанию побеждает первый, кто раскроет тайну окаменения или возродит 12 жителей при стабильности от 80 и запасе пищи. После 150 ходов сравниваются очки. Потеря отряда или нулевая стабильность означают поражение."],
+		["06   Клавиши","Пробел — ход · F — отряд · N — наука · B — хозяйство · F5 / F9 — быстрая запись и загрузка · Esc — меню. Автосохранение обновляется при старте игры и после каждого хода."]]:
+		label(page,pair[0],21,GREEN)
+		label(page,pair[1],17,INK,true)
+
+func slots() -> void:
+	open_book("Записи экспедиций")
+	for i in Saves.SLOTS.size():
+		var meta := saves.preview(i)
+		var box := col(panel(page))
+		label(box,Saves.SLOTS[i],20,GREEN)
+		label(box,"Пусто" if meta.is_empty() else "%s · ход %d · мир %d · %s"%[meta.name,meta.turn,meta.seed,meta.time],16,INK,true)
+		var buttons := row(box)
+		button(buttons,"Загрузить",load_game.bind(i),false,"",not meta.is_empty())
+		if playing and i>=2: button(buttons,"Записать" if meta.is_empty() else "Перезаписать",save_game.bind(i,true),true)
+
+func save_game(i: int, manual: bool) -> void:
+	if saves.save(game,i):
+		save_error = ""
+		if manual: game.notify("Сохранено · "+Saves.SLOTS[i])
+	else: save_error = "Не удалось записать игру"
+	if manual: hud()
+
+func load_game(i: int) -> void:
+	var restored := saves.restore(i)
+	if restored:
+		save_error = ""
+		enter(restored)
+	else:
+		save_error = "Запись отсутствует или повреждена"
+		resume()
+
+func center() -> void:
+	map.center(game.me.pos)
+	select(game.me.pos,false)
+
+func select(i: int, order: bool) -> void:
+	selected = i
+	if order:
+		if game.move(game.me,i):
+			game.me.auto = false
+			map.refresh()
+		else: game.notify("Маршрут недоступен. Проверьте запас хода и рельеф.")
+	hud()
+
+func end_turn() -> void:
+	game.next_turn()
+	selected = game.me.pos
+	map.refresh()
+	save_game(0,false)
+	hud()
+
+func hud() -> void:
+	reset(false)
+	map.controls = true
+	var c := game.me
+	var e := game.eco
+	map.markers(selected)
+	var top := panel(ui,INK,16)
+	anchor(top,0,0,0,0,0,58)
+	top.anchor_right = 1
+	var bar := row(top,24)
+	label(bar,"ХОД   %03d" % game.s.turn,20,Color("ffdc86"))
+	var stats := "Люди  %d/%d      Пища  %d      Наука  %.1f      Труд  %.1f      Энергия  %d      Порядок  %d%%" % [e.pop(c),e.beds(c),c.stock.food,e.science(c),e.labor(c),8 if "plant" in c.built else 0,c.stability]
+	grow(label(bar,stats,17,PAPER))
+	button(bar,"Записи",slots)
+	button(bar,"Меню",pause)
+	var left := panel(ui)
+	anchor(left,0,0,18,77,313,602)
+	var field := col(left)
+	label(field,e.civs[c.id].leader,21,GREEN)
+	var target: Array = []
+	e.chain(c.target,target)
+	var remaining := target.filter(func(k): return k not in c.known)
+	label(field,"Цель · "+e.tech[c.target].name,16,OCHRE,true)
+	if remaining: label(field,"Далее · "+e.tech[remaining[0]].name,16)
+	button(field,"Наука    N",science,true)
+	button(field,"Хозяйство    B",economy)
+	button(field,"Люди и торговля",diplomacy)
+	button(field,"Справочник",guide)
+	var diary := scroll(field)
+	label(diary,"ПОЛЕВОЙ ЖУРНАЛ",15,OCHRE)
+	if save_error: label(diary,save_error,16,OCHRE,true)
+	for message in game.s.news.slice(0,8): label(diary,message,15,INK,true)
+	var right := panel(ui)
+	anchor(right,1,0,-328,77,-18,610)
+	inspect_cell(scroll(right))
+	var bottom := panel(ui)
+	anchor(bottom,0,1,18,-175,218,-18)
+	var mini := Map.new()
+	bottom.add_child(mini)
+	mini.setup(map)
+	var actions := panel(ui)
+	anchor(actions,.5,1,-454,-130,454,-18)
+	var commands := col(actions)
+	var info := row(commands)
+	grow(label(info,"Разведчики     %d ОЗ    /    %d очк. хода" % [c.hp,c.mp],18))
+	button(info,"К отряду   F",center)
+	button(info,"Стоп" if c.auto else "Авторазведка",func(): c.auto=not c.auto; hud())
+	var actions_row := row(commands)
+	var project: String = e.tech[c.research].name+"  %d/%d" % [c.points,ceilf(e.tech[c.research].points*e.speed)] if c.research else "Наука свободна"
+	grow(label(actions_row,project,16,GREEN))
+	button(actions_row,"Завершить ход   →",end_turn,true)
+	if game.s.end!="": result()
+	elif game.s.event>=0: event_dialog()
+
+func inspect_cell(body: Control) -> void:
+	var c := game.me
+	var e := game.eco
+	var g := game.grid
+	var i := selected
+	var known := c.seen.has(i)
+	var visible_now := c.visible.has(i)
+	label(body,"ГЕКС   %d  /  %d" % [i%g.width,i/g.width],15,OCHRE)
+	label(body,Grid.NAMES[g.tiles[i]] if known else "Белое пятно",24)
+	if known:
+		var feature: String = c.seen[i]
+		var item: String = e.rules.gather[g.tiles[i]]
+		if item: label(body,"Добыча · "+e.resources[item],16)
+		if feature.begins_with("city"): label(body,"Поселение · "+e.civs[int(feature.right(1))].leader,16,GREEN,true)
+		elif feature: label(body,{"statue":"Статуи · 2","ruin":"Руины","camp":"Лагерь Ибары"}[feature],18,OCHRE)
+		if not visible_now: label(body,"По последним наблюдениям",15)
+	var paths := game.paths(c)
+	if paths.has(i): button(body,"Идти · %d очк."%paths[i].cost,select.bind(i,true),true)
+	if visible_now and game.s.forts.has(i):
+		label(body,"Прочность · %d"%game.s.forts[i])
+	for p in g.near(c.pos):
+		if game.s.forts.has(p):
+			button(body,"Штурм · %d ОЗ"%game.s.forts[p],attack.bind(p),true,"Атака расходует остаток хода",c.mp>0)
+	for h in game.s.heroes:
+		if h.owner>=0 or h.wake>game.s.turn or not c.visible.has(h.pos): continue
+		var person: Dictionary = e.people[h.id]
+		label(body,person.name+" · "+person.skill+" · %d кл."%g.dist(c.pos,h.pos),17,GREEN,true)
+		if game.available(c,h):
+			button(body,"Пригласить · %d%%"%game.chance(c,h,false),hire.bind(h,false))
+			button(body,"Дать 5 пищи · %d%%"%game.chance(c,h,true),hire.bind(h,true),true,"",c.stock.food>=5)
+	body.add_child(HSeparator.new())
+	label(body,"ПРИКАЗЫ ОТРЯДУ",15,OCHRE)
+	if c.cities.size()<4:
+		button(body,"Основать поселение",found,true,"В текущей клетке отряда",game.can_found(c))
+		if c.cities: label(body,"15 дерева · 10 камня · 10 пищи\nМежду городами от 5 клеток",15)
+	button(body,e.civs[c.id].ability+(" · %d"%c.cool if c.cool else ""),use_skill,false,e.civs[c.id].description,c.cool==0)
+	label(body,e.civs[c.id].description,15,INK,true)
+
+func use_skill() -> void:
+	if not game.ability(game.me): game.notify("Для способности не выполнены условия")
+	hud()
+
+func found() -> void:
+	game.found(game.me)
+	map.refresh()
+	center()
+
+func attack(p: int) -> void:
+	game.strike(game.me,p)
+	map.refresh()
+	hud()
+
+func hire(h: Dictionary, gift: bool) -> void:
+	game.recruit(game.me,h,gift)
+	map.refresh()
+	hud()
+
+func science() -> void:
+	open_book("Научная дорожная карта")
+	var e := game.eco
+	var c := game.me
+	var chain := []
+	e.chain(c.target,chain)
+	var names := PackedStringArray()
+	for k in chain: names.append(e.tech[k].name)
+	label(page,"Цель   /   "+" → ".join(names),18,GREEN,true)
+	for k in e.tech:
+		var t: Dictionary = e.tech[k]
+		var missing := e.missing(c,k,true)
+		var taken := k in c.known
+		var active: bool = c.research==k
+		var color := Color("c6e5bb") if taken else (Color("ffe2a0") if not missing or active else Color("e2dfd3"))
+		var card := col(panel(page,color))
+		var line := row(card)
+		grow(label(line,t.name,20))
+		button(line,"Цель" if c.target==k else "Закрепить",pin.bind(k),false,"",c.target!=k)
+		var cost := ceilf(t.points*e.speed)
+		var title := "Открыто" if taken else ("Опыт · %d/%d"%[c.points,cost] if active else "Изучить · %d ход."%ceili(cost/e.science(c)))
+		button(line,title,order.bind(k,true),true,missing,not taken and not missing and not c.research)
+		label(card,t.effect,16,GREEN,true)
+		if not taken and not active:
+			label(card,"Расход · "+e.describe(t.cost),16,INK,true)
+			if missing: label(card,"Требуется · "+missing,16,OCHRE,true)
+
+func pin(key: String) -> void:
+	game.me.target = key
+	science()
+
+func order(key: String, technology: bool) -> void:
+	if game.eco.order(game.me,key,technology):
+		if technology: hud()
+		else: economy()
+
+func economy() -> void:
+	open_book("Хозяйство и возрождение")
+	var e := game.eco
+	var c := game.me
+	var supply := PackedStringArray()
+	for k in c.stock: supply.append("%s %d"%[e.resources[k],c.stock[k]])
+	label(page,"    ·    ".join(supply),17,INK,true)
+	label(page,"Жители   /   %d из %d мест   ·   Возрождено %d"%[e.pop(c),e.beds(c),c.revived],20,GREEN,true)
+	label(page,"Пробуждение стоит 1 статую, 1 эликсир и 5 пищи. Нужна технология возрождения.",16,INK,true)
+	var jobs := row(page)
+	for job in c.jobs:
+		button(jobs,"+ "+job+"  %d"%c.jobs[job],revive.bind(job),false,"",c.stock.statue>0 and c.stock.serum>0 and c.stock.food>=5 and e.pop(c)<e.beds(c))
+	var queue := PackedStringArray()
+	for k in c.queue: queue.append(e.buildings[k].name)
+	label(page,"Стройка   /   "+("Очередь свободна" if not queue else " → ".join(queue)),19,GREEN,true)
+	if c.queue: label(page,"Вложено %d из %d труда"%[c.work,ceilf(e.buildings[c.queue[0]].time*e.speed)])
+	for k in e.buildings:
+		var b: Dictionary = e.buildings[k]
+		var need := e.missing(c,k,false)
+		var built := k in c.built
+		var queued := k in c.queue
+		var card := col(panel(page,Color("d4e5bf") if built else Color("f5eace")))
+		var line := row(card)
+		grow(label(line,b.name,19))
+		button(line,"Готово" if built else ("В очереди" if queued else "Строить · %d ход."%ceili(b.time*e.speed/e.labor(c))),order.bind(k,false),true,need,not need and not built and not queued)
+		if not b.out.is_empty():
+			var recipe: String = e.describe(b["in"])+" → "+e.describe(b.out)
+			label(card,"За ход "+recipe,16,GREEN,true)
+			if built and not e.enough(c,b["in"]): label(card,"Простой · "+e.describe(b["in"],c),16,OCHRE,true)
+		if b.has("effect"): label(card,b.effect,16,INK,true)
+		if not built and not queued:
+			label(card,"Цена · "+e.describe(b.cost),16,INK,true)
+			if need: label(card,"Не хватает · "+need,16,OCHRE,true)
+
+func revive(job: String) -> void:
+	game.eco.revive(game.me,job)
+	economy()
+
+func diplomacy() -> void:
+	open_book("Люди и торговля")
+	for c in game.s.nations:
+		var box := col(panel(page))
+		label(box,game.eco.civs[c.id].name,20,GREEN,true)
+		if c.id==game.me.id: label(box,"Ваши очки · %d"%game.score(c))
+		else:
+			label(box,"Отношения · %d"%game.s.relations[c.id])
+			button(box,"6 пищи за 4 дерева и 4 камня",exchange.bind(c.id),false,"Один обмен за ход",game.s.traded[c.id]<game.s.turn and game.me.stock.food>=6 and not c.defeated)
+		for h in game.s.heroes:
+			if h.owner==c.id:
+				var p: Dictionary = game.eco.people[h.id]
+				var stat: String = {"work":"труд","food":"пища","vision":"обзор","attack":"атака","science":"наука"}[p.stat]
+				label(box,"%s · %s · %s +%d · верность %d"%[p.name,p.skill,stat,p.value,h.loyalty],16,INK,true)
+	label(page,"Свободные специалисты в поле зрения",20,GREEN)
+	for h in game.s.heroes:
+		if h.owner<0 and h.wake<=game.s.turn and game.me.visible.has(h.pos):
+			button(page,game.eco.people[h.id].name+"   →   На карте",locate.bind(h.pos))
+
+func locate(i: int) -> void:
+	map.center(i)
+	select(i,false)
+
+func exchange(id: int) -> void:
+	if game.trade(id): diplomacy()
+	else: label(page,"У партнёра недостаточно материалов",17,OCHRE)
+
+func pause() -> void:
+	open_book("Экспедиция   /   Мир %d"%game.s.options.seed)
+	button(page,"Вернуться на карту",resume,true)
+	button(page,"Сохранить или загрузить",slots)
+	button(page,"Настройки",settings)
+	button(page,"Справочник",guide)
+	button(page,"Записать в автосохранение и выйти в меню",leave)
+
+func leave() -> void:
+	save_game(0,false)
+	if save_error=="": menu()
+	else: hud()
+
+func result() -> void:
+	map.controls = false
+	dialog("Итоги экспедиции",Callable(),740,435)
+	label(page,game.s.end,23,GREEN,true)
+	for c in game.s.nations:
+		label(page,game.eco.civs[c.id].leader+" · %d очков"%game.score(c))
+	if not game.me.defeated: button(page,"Продолжить без зачёта",func(): game.s.end=""; hud())
+	button(page,"Главное меню",menu,true)
+
+func event_dialog() -> void:
+	map.controls = false
+	dialog("Полевое донесение",Callable(),720,385)
+	var e: Array = game.eco.rules.events[game.s.event]
+	var r := game.eco.resources
+	label(page,e[0],24,GREEN)
+	button(page,"%s · %d %s → %d %s"%[e[1],e[3],r[e[2]],e[5],r[e[4]]],resolve.bind(true),true,"",game.me.stock[e[2]]>=e[3])
+	button(page,"Отказаться · −4 стабильности",resolve.bind(false))
+
+func resolve(yes: bool) -> void:
+	game.resolve(yes)
+	hud()
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or event.echo: return
+	if modal!=null:
+		if event.keycode==KEY_ESCAPE: resume()
+		return
+	if not playing: return
+	match event.keycode:
+		KEY_ESCAPE: pause()
+		KEY_SPACE: end_turn()
+		KEY_F: center()
+		KEY_N: science()
+		KEY_B: economy()
+		KEY_F5: save_game(1,true)
+		KEY_F9: load_game(1)
