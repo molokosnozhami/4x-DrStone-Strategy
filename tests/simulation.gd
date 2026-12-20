@@ -106,7 +106,20 @@ func test_winning_campaign() -> void:
 			if c.queue.is_empty() and game.eco.order(c,k,false): break
 		for k in game.eco.tech:
 			if game.eco.order(c,k,true): break
-		if c.revived<2: game.eco.revive(c,"Учёный")
+		for workshop in ["kiln","mill","array"]:
+			if workshop in c.built and workshop not in c.staff: game.eco.logistics.assign(c,workshop)
+		if c.revived<4: game.eco.revive(c,"Учёный")
+		if turn==0:
+			for h in game.s.heroes:
+				if game.paths(c).has(h.pos) and h.wake==1:
+					game.move(c,h.pos)
+					game.recruit(c,h,true)
+					break
+		if turn<6:
+			for i in game.paths(c):
+				if game.grid.sites.get(i)=="statue":
+					game.move(c,i)
+					break
 		game.ability(c)
 		game.next_turn()
 	print("ATLAS victory test · ",game.s.turn," · ",game.s.end)

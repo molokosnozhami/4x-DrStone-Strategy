@@ -29,6 +29,13 @@ func run() -> void:
 	assert(scene.game.me.target=="sail")
 	scene.order("fire",true)
 	scene.diplomacy()
+	scene.command.diplomacy(1)
+	scene.command.army()
+	scene.command.warehouses()
+	scene.command.specialist(scene.game.s.heroes[0])
+	await process_frame
+	await process_frame
+	snapshot("HERO")
 	scene.guide()
 	scene.pause()
 	scene.slots()
