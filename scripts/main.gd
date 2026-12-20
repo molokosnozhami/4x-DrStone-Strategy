@@ -92,7 +92,7 @@ func setup_run() -> void:
 			cell.pivot_offset=Vector2(185,166)
 			cell.scale=Vector2.ONE*.92
 			cell.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(cell,"scale",Vector2.ONE,.27)
-	var options :=var options := {
+	var options := {
 		"size_id":["Размер",["40 × 30","80 × 60","120 × 90","160 × 120"]],
 		"kind":["Мир",Grid.TYPES],"difficulty":["Сложность",["Легко","Обычно","Трудно"]],
 		"speed":["Темп",["Быстрый","Обычный","Медленный"]],

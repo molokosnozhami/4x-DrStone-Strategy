@@ -1,7 +1,123 @@
 {
- "start":{"food":28,"wood":14,"stone":10,"sand":4,"ore":0,"plank":0,"glass":0,"metal":0,"parts":0,"chip":0,"serum":0,"statue":2},
- "movement":[0,1,2,2,0,1,1,2,2,2],"march":4,"sight":4,"attack":32,"retaliation":13,"camp_hp":85,
- "turn_limit":150,"cooldown":10,"capacity":120,"max_queue":3,"growth":20,
- "gather":["","food","wood","stone","","sand","food","stone","wood","food"],
- "events":[["Ливень смыл грядки","Укрепить склоны","wood",5,"food",12],["Обвал в ущелье","Разобрать завал","food",6,"stone",12],["Найдены чертежи","Собрать установку","stone",5,"glass",6]]
+  "start": {
+    "food": 28,
+    "wood": 14,
+    "stone": 10,
+    "sand": 4,
+    "ore": 0,
+    "plank": 0,
+    "glass": 0,
+    "metal": 0,
+    "parts": 0,
+    "chip": 0,
+    "serum": 0,
+    "statue": 2
+  },
+  "movement": [
+    0,
+    1,
+    2,
+    2,
+    0,
+    1,
+    1,
+    2,
+    2,
+    2
+  ],
+  "march": 4,
+  "sight": 4,
+  "attack": 32,
+  "retaliation": 13,
+  "camp_hp": 85,
+  "turn_limit": 150,
+  "cooldown": 10,
+  "capacity": 120,
+  "max_queue": 3,
+  "growth": 20,
+  "gather": [
+    "",
+    "food",
+    "wood",
+    "stone",
+    "",
+    "sand",
+    "food",
+    "stone",
+    "wood",
+    "food"
+  ],
+  "events": [
+    [
+      "Ливень смыл грядки",
+      "Укрепить склоны",
+      "wood",
+      5,
+      "food",
+      12
+    ],
+    [
+      "Обвал в ущелье",
+      "Разобрать завал",
+      "food",
+      6,
+      "stone",
+      12
+    ],
+    [
+      "Найдены чертежи",
+      "Собрать установку",
+      "stone",
+      5,
+      "glass",
+      6
+    ]
+  ],
+  "road": {
+    "stone": 6,
+    "wood": 8
+  },
+  "unit_cost": {
+    "warrior": {
+      "food": 9,
+      "wood": 8
+    },
+    "ship": {
+      "food": 8,
+      "plank": 8
+    },
+    "scout": {
+      "food": 6,
+      "wood": 4
+    }
+  },
+  "power": {
+    "warrior": 40,
+    "ship": 35,
+    "scout": 24
+  },
+  "exchange": {
+    "wood": [
+      "plank",
+      1
+    ],
+    "stone": [
+      "metal",
+      1
+    ],
+    "glass": [
+      "chip",
+      1
+    ],
+    "plank": [
+      "wood",
+      3
+    ],
+    "metal": [
+      "parts",
+      2
+    ]
+  },
+  "alliance": 25,
+  "convoy": 5
 }
