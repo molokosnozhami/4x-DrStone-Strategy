@@ -39,7 +39,7 @@ func _draw() -> void:
 			if ch==" ": continue
 			var start := Vector2.from_angle(y*3.1+x*1.71)*155.
 			var to := Vector2((x-6)*13,(y-2)*20)
-			var f := smoothstep(.0,.67,t-.034*(x+y))
+			var f: float = smoothstep(.0,.67,t-.034*(x+y))
 			var at := mid+start.lerp(to,f)
 			if key in ["sail","flight"]: at.y+=sin(t*3.)*5.
 			if key=="gears": at=mid+(at-mid).rotated(t*.74)

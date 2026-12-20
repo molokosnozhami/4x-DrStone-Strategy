@@ -17,6 +17,8 @@ var dragging := false
 var previous_lod := false
 var ascii := true
 var density := 1.
+var last_visible := {}
+var last_count := 0
 var glyphs := preload("res://scripts/world/glyphs.gd").new()
 const Typography = preload("res://shaders/terrain.gdshader")
 
@@ -70,6 +72,7 @@ func _ready() -> void:
 func attach(session: RefCounted) -> void:
 	game = session
 	grid = game.grid
+	last_count=0
 	glyphs.bind(self)
 	active = game.me.pos
 	center(active)
@@ -168,26 +171,28 @@ func refresh() -> void:
 	previous_lod = camera.size>30
 	glyphs.visible = ascii and visible
 	camera.environment.background_color = Color("07101a") if ascii else Color("dfd6b7")
-	for key in ["land","paper","sea"]:
-		var mat: ShaderMaterial = meshes[key].mesh.material
-		mat.shader = Typography if ascii else Ink
-		mat.set_shader_parameter("kind",{"paper":3,"sea":1}.get(key,0))
-		mat.set_shader_parameter("density",density)
-		mat.set_shader_parameter("motion",glyphs.speed)
-		mat.set_shader_parameter("zoom",camera.size)
 	glyphs.sync()
 	var me: Dictionary = game.me
+	if ascii:
+		refresh_type(me)
+		markers(active)
+		return
+	if last_count>0:
+		last_count=0
+		meshes.land.instance_count=0
+		meshes.land.use_custom_data=false
+		meshes.land.mesh.material.shader=Ink
+		meshes.land.mesh.material.set_shader_parameter("kind",0)
 	for i in grid.tiles.size():
 		var known: bool = me.seen.has(i)
 		var p: Vector3 = grid.point(i,known)
 		var tile: int = grid.tiles[i]
 		var tint := Color(Grid.COLORS[tile]) if known else Color("e3d8b7")
-		if ascii and known: tint = Color(glyphs.PALETTE[tile])
 		if known and not me.visible.has(i): tint = tint.lerp(Color("475c65") if ascii else Color("989786"),.55)
 		var kind := ("sea" if tile==0 else "land") if known else "paper"
 		var depth := p.y+.42
 		piece(kind,p-Vector3.UP*depth*.5,Vector3(.992,depth,.992),tint)
-		if not known or ascii: continue
+		if not known: continue
 		var feature: String = me.seen[i]
 		if not previous_lod and tile in [1,3,5,6,9]:
 			details(p,i,tile,tint)
@@ -221,10 +226,6 @@ func refresh() -> void:
 				piece("roof",home+Vector3.UP*r*1.36,Vector3(r*.86,r*.87,r*.86),roof,PI*.25)
 			piece("trunk",p+Vector3(-.32,.65,0),Vector3(.035,1.3,.035),Color("4b372a"))
 			piece("house",p+Vector3(-.05,1.22,0),Vector3(.57,.33,.06),roof)
-	if ascii:
-		flush(meshes.keys())
-		markers(active)
-		return
 	for c in game.s.nations:
 		if c.defeated: continue
 		for u in c.units:
@@ -272,3 +273,33 @@ func details(p: Vector3, index: int, tile: int, tint: Color) -> void:
 				piece("grass",pos,Vector3(.048,.12+.07*sin(j+angle),.05),Color("6d9954") if j!=1 else Color("cee083"))
 			if (index+patch)%7==0:
 				piece("rock",at+Vector3.UP*.17,Vector3(.10,.09,.10),Color("fff4bc"))
+
+# Keep a stable instance index per cell. A normal move only touches the two
+# observation discs, including cells that have just fallen back into memory.
+func refresh_type(me: Dictionary) -> void:
+	var land: MultiMesh=meshes.land
+	var mat: ShaderMaterial=land.mesh.material
+	var rebuild: bool=last_count!=grid.tiles.size()
+	if rebuild:
+		for key in meshes: meshes[key].instance_count=0
+		land.use_custom_data=true
+		land.instance_count=grid.tiles.size()
+		last_count=grid.tiles.size()
+		mat.shader=Typography
+	mat.set_shader_parameter("density",density)
+	mat.set_shader_parameter("motion",glyphs.speed)
+	mat.set_shader_parameter("zoom",camera.size)
+	var dirty: Dictionary=last_visible.duplicate()
+	dirty.merge(me.visible)
+	last_visible=me.visible.duplicate()
+	var indices: Array=range(grid.tiles.size()) if rebuild else dirty.keys()
+	for i in indices:
+		var known: bool=me.seen.has(i)
+		var tile: int=grid.tiles[i]
+		var point: Vector3=grid.point(i,known)
+		var depth:=point.y+.42
+		var tint:=Color(glyphs.PALETTE[tile])
+		if not me.visible.has(i): tint=tint.lerp(Color("475c65"),.55)
+		land.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3(.992,depth,.992)),point-Vector3.UP*depth*.5))
+		land.set_instance_color(i,tint)
+		land.set_instance_custom_data(i,Color((.333 if tile==0 else 0.) if known else 1.,0.,0.,1.))

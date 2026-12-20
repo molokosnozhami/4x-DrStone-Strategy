@@ -3,11 +3,12 @@ render_mode unshaded;
 #include "res://shaders/type.gdshaderinc"
 uniform float density=1.0;
 uniform float motion=1.0;
-uniform int kind=0;
+varying flat int kind;
 uniform float zoom=15.;
 varying vec3 world;
 varying vec3 norm;
 void vertex(){
+	kind=int(INSTANCE_CUSTOM.x*3.+.5);
 	world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	norm=MODEL_NORMAL_MATRIX*NORMAL;
 }

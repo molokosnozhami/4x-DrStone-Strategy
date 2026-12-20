@@ -22,6 +22,9 @@ const ART := {
 	"cart":["  __  ","=|##|>"," O  O "]
 }
 const PALETTE := ["319bbc","83db94","37b18c","edab6f","afb9ed","efc673","87c9bf","e4efff","35a875","649fac"]
+var region := []
+var camera_key := Vector3.ZERO
+var last_focus := Vector3.INF
 var world: Node3D
 var session: RefCounted
 var grid: RefCounted
@@ -48,6 +51,7 @@ func bind(atlas: Node3D) -> void:
 	world = atlas
 	grid = atlas.grid
 	session = atlas.game
+	last_focus=Vector3.INF
 	known.clear()
 	reveal.clear()
 	route.clear()
@@ -60,7 +64,9 @@ func bind(atlas: Node3D) -> void:
 	sync()
 
 func sync() -> void:
-	for i in session.me.seen:
+	var first:=known.is_empty()
+	var now: Dictionary=session.me.seen if first else session.me.visible
+	for i in now:
 		if not known.has(i):
 			reveal[i] = clock
 			known[i] = true
@@ -132,14 +138,14 @@ func letters(rows: Array, base: Vector2, height: float, tint: Color, sway := 0.,
 			var at := rowpos + Vector2(x*step.x,0)
 			var col := tint.lerp(Color.WHITE,.40*(1.-float(y)/rows.size()))
 			if ch in ["@","#","%"]: col=col.lightened(.08)
-			if ch in [">","+","*","$"]: col=Color("ffcd74")*(.88+.12*sin(clock*5+x))
+			if ch in [">","+","*","$"] and tint.a>.6: col=Color("ffcd74")*(.88+.12*sin(clock*5+x))
 			if state in ["stone","revive"]:
 				var rock := phase if state=="stone" else 1.-phase
 				if float(y)/rows.size()<rock:
 					col=Color("8b9baa")
 					if (x+y)%3==0: ch="/"
 					if state=="revive": at.y+=phase*phase*height
-			draw_char_outline(font,at,ch,size_px,3,Color(.01,.05,.09,.78))
+			draw_char_outline(font,at,ch,size_px,3,Color(.01,.05,.09,.78*tint.a))
 			draw_char(font,at,ch,size_px,col)
 
 func actor(at: Vector2, role: String, tint: Color, state: String, badge := "") -> void:
@@ -164,7 +170,21 @@ func _draw() -> void:
 	var me: Dictionary = session.me
 	var far := pitch<28
 	var now: int = session.s.turn
-	for i in me.seen:
+	var view_key:=Vector3(world.camera.size,bounds.size.x,bounds.size.y)
+	if last_focus.distance_to(world.focus)>2. or view_key!=camera_key:
+		last_focus=world.focus
+		camera_key=view_key
+		var size_x:int=grid.width
+		var size_y:int=grid.height
+		var reach:=ceili(bounds.size.length()/pitch*.53)+4
+		var x:=int(last_focus.x/1.732)
+		var y:=int(last_focus.z/1.5)
+		region.clear()
+		for j in range(maxi(0,y-reach),mini(size_y,y+reach+1)):
+			for k in range(maxi(0,x-reach),mini(size_x,x+reach+1)):
+				region.append(j*size_x+k)
+	for i in region:
+		if not me.seen.has(i): continue
 		var at := screen(i)
 		if not bounds.has_point(at): continue
 		var amount := 1.
@@ -186,7 +206,10 @@ func _draw() -> void:
 					letters(["||" if grid.tiles[i] in [3,4] else "~~"],at.lerp(dest,f),9,Color("8eeeff"))
 		if me.has("roads") and me.roads.has(i):
 			for j in me.roads[i]:
-				if me.seen.has(j): draw_dashed_line(at,screen(j),Color("ffc785"),3.,6.)
+				if me.seen.has(j):
+					draw_dashed_line(at,screen(j),Color("ffc785"),3.,6.)
+					if not far and quality>0 and i%3==0:
+						letters(ART.cart,at.lerp(screen(j),fmod(clock*.35,1.)),20,Color("ffd378"))
 		if not far and code=="":
 			if tile in [2,8] and world.trees:
 				for n in (3 if quality>0 else 1):
@@ -196,6 +219,10 @@ func _draw() -> void:
 				letters(ART.peak if tile==4 else ART.hill,at+Vector2.DOWN*pitch*.25,pitch*(1.12 if tile==4 else .48),tint,0.,amount)
 			elif pitch>73 and tile!=0:
 				letters(["  .  "," '\\/' "],at+Vector2.LEFT*.31*pitch,pitch*.22,tint,wind)
+		if pitch>70 and quality>0 and code=="":
+			var resource: String=session.eco.rules.gather[tile]
+			var icon: String={"food":"vYv","stone":"<o>","wood":"|||","sand":":::","":"~"}.get(resource,"")
+			letters([icon],at+Vector2(-.37,.47)*pitch,10,tint.lightened(.36))
 		if code=="" or amount<.2: continue
 		if code.begins_with("city"):
 			var id := int(code.right(1))
@@ -210,8 +237,10 @@ func _draw() -> void:
 					letters(["*" if f<.3 else ":"],side+Vector2(sin(f*6.)*.11,-.66-.51*f)*pitch,10,Color(.95,.94,.75,1.-f))
 				if quality>0:
 					var jobs := ["builder" if me.queue else "worker","scientist" if "lab" in me.built else "engineer","cart"]
-					letters(ART[jobs[i%3]],at+Vector2(sin(clock)*.53,.47)*pitch,pitch*.36,Color("ffb25f"),1.,1.,"walk")
-		elif code=="camp": letters(ART.camp,at,pitch*.95,Color("ff6a61"))
+					letters(ART[jobs[int(clock*.25+i)%3]],at+Vector2(sin(clock)*.53,.47)*pitch,pitch*.36,Color("ffb25f"),1.,1.,"walk")
+		elif code=="camp":
+			letters(ART.camp,at,pitch*(1.3 if i==session.s.island else .95),Color("ff6a61"))
+			if i==session.s.island: letters(["<< I >>"],at+Vector2.UP*pitch,15,Color("ffd276"))
 		elif not far and ART.has(code): letters(ART[code],at+Vector2.DOWN*.2*pitch,pitch*.65,Color("c5cede"),0.,amount)
 	for h in session.s.heroes:
 		if h.captor<0 and h.owner<0 and h.wake<=now and me.visible.has(h.pos):
@@ -221,6 +250,8 @@ func _draw() -> void:
 		if c.defeated or not me.visible.has(c.pos): continue
 		var pos := location(c.id,c.pos)
 		var state := action if c.id==me.id else ""
+		if state=="build": role_worker(pos,"builder")
+		if state=="harvest": role_worker(pos,"worker")
 		if c.id==me.id and route.size()>1:
 			var progress := minf((clock-travel)/.19,route.size()-1.001)
 			var k := floori(progress)
@@ -231,8 +262,18 @@ func _draw() -> void:
 		for u in c.get("units",[]):
 			if me.visible.has(u.pos): actor(location(200+u.uid,u.pos),u.role,Color(session.eco.civs[c.id].color).lightened(.25),"")
 	if quality>0 and speed>0:
+		if quality>0:
+			for k in 3:
+				var pos:=Vector2(fposmod(clock*12.+k*527.,bounds.size.x)-85.,80.+k*240.+sin(clock*.22)*14.)
+				for layer in 3:
+					letters(["..:-~~~~~-:..","  '  - - -   "],pos+Vector2(layer*29.,layer*8.),17,Color(.45,.75,1.,.11))
 		var snow: bool = grid.tiles[me.pos] in [6,7]
 		var window := get_viewport_rect().size
 		for i in (84 if snow or now%7==0 else 28):
 			var p := Vector2(fposmod(i*193+clock*17,window.x),fposmod(i*79+clock*(35 if snow or now%7!=0 else 265),window.y))
 			draw_char(font,p,"*" if snow else ("/" if now%7==0 else "."),14,Color(.71,.95,1.,.43))
+
+
+func role_worker(at: Vector2, role: String) -> void:
+	var swing:=sin((clock-action_time)*15.)
+	letters(ART[role],at+Vector2(-.40,.26)*pitch+Vector2.UP*absf(swing)*5.,pitch*.64,Color("ffdb88"),swing*3.)

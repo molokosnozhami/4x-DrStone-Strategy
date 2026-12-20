@@ -242,11 +242,13 @@ func center() -> void:
 func select(i: int, order: bool) -> void:
 	selected = i
 	if order:
+		var collection: bool=game.grid.sites.has(i)
 		var choices := game.paths(game.me)
 		var walk: Array = [game.me.pos]+choices.get(i,{"route":[]}).route
 		if game.move(game.me,i):
-		soundtrack.cue(370)
+			soundtrack.cue(370)
 			map.glyphs.travel_path(walk)
+			if collection: map.glyphs.effect("harvest")
 			game.me.auto = false
 			map.refresh()
 		else: game.notify("Маршрут недоступен. Проверьте запас хода и рельеф.")
