@@ -9,9 +9,11 @@ func run() -> void:
 	root.add_child(scene)
 	await process_frame
 	await process_frame
+	snapshot("MENU")
 	click_button(scene.ui,"Новая игра")
 	await process_frame
 	await process_frame
+	snapshot("SETUP")
 	click_button(scene.ui,"Открыть атлас   →")
 	await process_frame
 	var first: int = scene.game.me.pos

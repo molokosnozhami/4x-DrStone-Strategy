@@ -37,7 +37,7 @@ var action_time := 0.0
 var known := {}
 var reveal := {}
 var river := {}
-var structures := {}
+var previous_count := 0
 var fresh := {}
 var flash := 0.0
 var pitch := 60.0
@@ -53,7 +53,7 @@ func bind(atlas: Node3D) -> void:
 	route.clear()
 	actor_tracks.clear()
 	last_units.clear()
-	structures.clear()
+	previous_count = 0
 	fresh.clear()
 	river = grid.rivers
 	action = ""
@@ -65,10 +65,10 @@ func sync() -> void:
 			reveal[i] = clock
 			known[i] = true
 	var total: int = session.me.built.size()+session.me.cities.size()
-	if total!=structures.size():
+	if total!=previous_count:
 		if session.me.cities: fresh[session.me.cities[0]] = clock
-		structures.clear()
-		for j in total: structures[j] = true
+		previous_count = 0
+		previous_count=total
 	for h in session.s.heroes:
 		track(100+h.id,h.pos,h.wake<=session.s.turn and h.owner<0)
 	for c in session.s.nations:
@@ -102,7 +102,7 @@ func _process(dt: float) -> void:
 	if clock-action_time>1.1: action = ""
 	if clock-travel>=maxi(0,route.size()-1)*.19: route.clear()
 	flash=maxf(0.,flash-dt*2.)
-	if speed>0 or world.controls: queue_redraw()
+	queue_redraw()
 
 func screen(i: int) -> Vector2:
 	return world.camera.unproject_position(grid.point(i,session.me.seen.has(i)))
@@ -116,7 +116,7 @@ func location(id: int,i: int) -> Vector2:
 	return screen(i)
 
 func letters(rows: Array, base: Vector2, height: float, tint: Color, sway := 0., amount := 1., state := "") -> void:
-	var size_px := clampi(roundi(height/rows.size()*1.25),7,36)
+	var size_px := clampi(roundi(height/rows.size()*1.35),7,36)
 	var step := Vector2(size_px*.57,size_px*.79)
 	var phase := clampf((clock-action_time)/.95,0.,1.)
 	for y in rows.size():
@@ -130,7 +130,7 @@ func letters(rows: Array, base: Vector2, height: float, tint: Color, sway := 0.,
 			if ch==" " or y<(1.-amount)*rows.size(): continue
 			var at := rowpos + Vector2(x*step.x,0)
 			var col := tint.lerp(Color.WHITE,.40*(1.-float(y)/rows.size()))
-			if ch in ["@","#","%"]: col=col.darkened(.24)
+			if ch in ["@","#","%"]: col=col.lightened(.08)
 			if ch in [">","+","*","$"]: col=Color("ffcd74")*(.88+.12*sin(clock*5+x))
 			if state in ["stone","revive"]:
 				var rock := phase if state=="stone" else 1.-phase
@@ -138,7 +138,7 @@ func letters(rows: Array, base: Vector2, height: float, tint: Color, sway := 0.,
 					col=Color("8b9baa")
 					if (x+y)%3==0: ch="/"
 					if state=="revive": at.y+=phase*phase*height
-			draw_char_outline(font,at,ch,size_px,2,Color(.01,.05,.09,.78))
+			draw_char_outline(font,at,ch,size_px,3,Color(.01,.05,.09,.78))
 			draw_char(font,at,ch,size_px,col)
 
 func actor(at: Vector2, role: String, tint: Color, state: String, badge := "") -> void:

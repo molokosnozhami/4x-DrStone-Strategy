@@ -10,6 +10,8 @@ var game := Session.new()
 var map := Atlas.new()
 var opts: Dictionary = Session.DEFAULTS.duplicate()
 var playing := false
+var compact := false
+var zoom_chart := 1.0
 var selected := -1
 var save_error := ""
 var config := ConfigFile.new()
@@ -33,6 +35,8 @@ func _ready() -> void:
 		else: get_tree().quit(1)
 		return
 	config.load("user://settings.cfg")
+	for key in prefs: prefs[key]=config.get_value("look",key,prefs[key])
+	apply_look()
 	scale_ui = config.get_value("video","scale",1.0)
 	map.trees = config.get_value("video","trees",true)
 	menu()
@@ -43,13 +47,14 @@ func menu() -> void:
 	map.glyphs.hide()
 	map.controls = false
 	reset(true)
-	var left := col(ui,11)
-	anchor(left,0,.5,90,-340,585,340)
-	label(left,"ПОЛЕВОЙ  АТЛАС      /      ВЫПУСК  01",17,OCHRE)
-	label(left,"DR. STONE",74)
-	label(left,"REBIRTH OF CIVILIZATION",25,GREEN)
-	label(left,"Спустя 3 700 лет после окаменения",19)
-	left.add_child(HSeparator.new())
+	var head := col(ui,0)
+	anchor(head,0,.5,90,-348,590,-155)
+	label(head,"A T L A S     /     0 2       +       3 7 0 0   Л Е Т",16,GREEN)
+	label(head,"DR. STONE",78)
+	label(head,"REBIRTH OF CIVILIZATION",25,BLUE)
+	var shell := panel(ui,PAPER,21)
+	anchor(shell,0,.5,86,-144,565,266)
+	var left := col(shell,11)
 	var latest := -1
 	var stamp := ""
 	for i in Saves.SLOTS.size():
@@ -64,19 +69,30 @@ func menu() -> void:
 	button(left,"Настройки",settings)
 	button(left,"Об игре",about)
 	button(left,"Выход",get_tree().quit)
-	label(left,"ЗЕМЛЯ     /     23° 26′     /     1 а. е.",15,OCHRE)
+	label(left,"ЗЕМЛЯ     /     23° 26′     /     1 а. е.",15,BLUE)
 	if save_error!="": label(left,save_error,16,OCHRE)
 
 func setup_run() -> void:
-	dialog("Новая экспедиция",menu,865,735)
-	var names := []
-	for nation in game.eco.civs: names.append(nation.name)
-	choice(page,"Цивилизация",names,opts.player,func(i): opts.player=i; setup_run())
-	var civ: Dictionary = game.eco.civs[opts.player]
-	var detail := col(panel(page,Color(civ.color).lerp(PAPER,.82)))
-	label(detail,civ.leader+"   /   "+civ.ability,22)
-	label(detail,civ.description,17,INK,true)
-	var options := {
+	dialog("Новая экспедиция",menu,1150,854)
+	var cards := row(page,12)
+	for index in 3:
+		var civ: Dictionary = game.eco.civs[index]
+		var current: bool=opts.player==index
+		var cell := panel(cards,Color(civ.color).lerp(PAPER,.69 if current else .87))
+		grow(cell)
+		cell.size_flags_stretch_ratio=1.21 if current else 1.
+		var block := col(cell,4)
+		var heading := label(block,civ.leader,23,Color(civ.color).lightened(.62))
+		heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		portrait(block,index,193 if current else 169,5 if current else 0)
+		button(block,["Царство науки","Американская наука","Империя силы"][index],choose_civ.bind(index),current)
+		label(block,civ.ability,16,OCHRE)
+		if current: label(block,civ.description,15,INK,true)
+		if current and prefs.motion:
+			cell.pivot_offset=Vector2(185,166)
+			cell.scale=Vector2.ONE*.92
+			cell.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(cell,"scale",Vector2.ONE,.27)
+	var options :=var options := {
 		"size_id":["Размер",["40 × 30","80 × 60","120 × 90","160 × 120"]],
 		"kind":["Мир",Grid.TYPES],"difficulty":["Сложность",["Легко","Обычно","Трудно"]],
 		"speed":["Темп",["Быстрый","Обычный","Медленный"]],
@@ -84,8 +100,11 @@ func setup_run() -> void:
 		"people":["Независимые специалисты",["3","6","9"]],
 		"events":["Мировые события",["Нет","Раз в 12 ходов","Раз в 6 ходов"]],
 		"victory":["Победа",["Все цели","Очки за 150 ходов","Только наука","Только возрождение"]]}
+	var pair := row(page,25)
+	var cols := [col(pair),col(pair)]
+	for box in cols: grow(box)
 	for k in options:
-		choice(page,options[k][0],options[k][1],opts[k],func(i): opts[k]=i)
+		choice(cols[options.keys().find(k)%2],options[k][0],options[k][1],opts[k],func(i): opts[k]=i)
 	var line := row(page)
 	grow(label(line,"Зерно мира"))
 	var input := LineEdit.new()
@@ -95,6 +114,25 @@ func setup_run() -> void:
 	input.text_changed.connect(func(t): opts.seed=t.to_int() if t.is_valid_int() else t.hash())
 	button(line,"Случайно",func(): opts.seed=randi(); input.text=str(opts.seed))
 	button(page,"Открыть атлас   →",new_game,true)
+
+func choose_civ(index: int) -> void:
+	opts.player=index
+	setup_run()
+
+func apply_look() -> void:
+	map.ascii=prefs.style==0
+	map.glyphs.quality=0 if prefs.lite else prefs.quality
+	map.density=[.7,1.,1.4][prefs.density]
+	map.glyphs.speed=float(prefs.motion)
+	globe.material.set_shader_parameter("motion",float(prefs.motion))
+	if playing: map.refresh()
+
+func change_look(value: int, key: String) -> void:
+	prefs[key]=value
+	config.set_value("look",key,value)
+	config.save("user://settings.cfg")
+	apply_look()
+	settings()
 
 func new_game() -> void:
 	var fresh := Session.new()
@@ -120,6 +158,15 @@ func open_book(title: String) -> void:
 
 func settings() -> void:
 	open_book("Настройки")
+	var video := {
+		"style":["Карта",["Живой ASCII","Классическая 3D"]],
+		"blur":["Размытие стекла",["Нет","Мягкое","Среднее","Глубокое"]],
+		"alpha":["Прозрачность",["Низкая","Средняя","Высокая"]],
+		"density":["Плотность символов",["Редкая","Обычная","Плотная"]],
+		"quality":["Детализация ASCII",["Экономная","Средняя","Высокая"]],
+		"motion":["Анимации",["Отключены","Включены"]],
+		"lite":["Сниженная нагрузка",["Нет","Да"]]}
+	for k in video: choice(page,video[k][0],video[k][1],prefs[k],change_look.bind(k))
 	choice(page,"Масштаб текста",["90%","100%","110%"],roundi((scale_ui-.9)*10),func(i):
 		scale_ui = .9+.1*i
 		config.set_value("video","scale",scale_ui)
@@ -137,7 +184,7 @@ func settings() -> void:
 func about() -> void:
 	open_book("Об игре")
 	label(page,"Dr. Stone · Rebirth of Civilization",24,GREEN)
-	label(page,"Неофициальная одиночная стратегия. Версия 0.1. Процедурная графика и локальная симуляция на Godot 4. Исходный код распространяется по GPLv3.",18,INK,true)
+	label(page,"Неофициальная одиночная стратегия. Версия 0.2. Процедурная графика и локальная симуляция на Godot 4. Исходный код распространяется по GPLv3.",18,INK,true)
 
 func guide() -> void:
 	open_book("Полевой справочник")
@@ -207,19 +254,28 @@ func hud() -> void:
 	var c := game.me
 	var e := game.eco
 	map.markers(selected)
-	var top := panel(ui,INK,16)
-	anchor(top,0,0,0,0,0,58)
-	top.anchor_right = 1
-	var bar := row(top,24)
-	label(bar,"ХОД   %03d" % game.s.turn,20,Color("ffdc86"))
-	var stats := "Люди  %d/%d      Пища  %d      Наука  %.1f      Труд  %.1f      Энергия  %d      Порядок  %d%%" % [e.pop(c),e.beds(c),c.stock.food,e.science(c),e.labor(c),8 if "plant" in c.built else 0,c.stability]
-	grow(label(bar,stats,17,PAPER))
+	var top := panel(ui,PAPER,10)
+	anchor(top,0,0,16,12,-16,88)
+	top.anchor_right=1
+	var bar := row(top,8)
+	stat_tile(bar,"ХОД",game.s.turn,"",OCHRE)
+	stat_tile(bar,"ЖИТЕЛИ",e.pop(c),"/%d"%e.beds(c),GREEN)
+	stat_tile(bar,"ПИЩА",c.stock.food,"",GREEN)
+	stat_tile(bar,"НАУКА",e.science(c),"",BLUE)
+	stat_tile(bar,"ТРУД",e.labor(c),"",BLUE)
+	stat_tile(bar,"ЭНЕРГИЯ",8 if "plant" in c.built else 0,"",OCHRE)
+	stat_tile(bar,"ПОРЯДОК",c.stability,"%",GREEN)
+	button(bar,"Панели" if compact else "Свернуть",toggle_panels)
 	button(bar,"Записи",slots)
 	button(bar,"Меню",pause)
 	var left := panel(ui)
-	anchor(left,0,0,18,77,313,602)
+	anchor(left,0,0,18,104,311,653)
+	left.visible=not compact
 	var field := col(left)
-	label(field,e.civs[c.id].leader,21,GREEN)
+	var identity := row(field)
+	var face := portrait(identity,c.id,68,5)
+	face.custom_minimum_size.x=65
+	label(identity,e.civs[c.id].leader,18,GREEN,true)
 	var target: Array = []
 	e.chain(c.target,target)
 	var remaining := target.filter(func(k): return k not in c.known)
@@ -234,15 +290,17 @@ func hud() -> void:
 	if save_error: label(diary,save_error,16,OCHRE,true)
 	for message in game.s.news.slice(0,8): label(diary,message,15,INK,true)
 	var right := panel(ui)
-	anchor(right,1,0,-328,77,-18,610)
+	anchor(right,1,0,-328,104,-18,653)
+	right.visible=not compact
 	inspect_cell(scroll(right))
 	var bottom := panel(ui)
 	anchor(bottom,0,1,18,-175,218,-18)
 	var mini := Map.new()
 	bottom.add_child(mini)
 	mini.setup(map)
+	bottom.visible=not compact
 	var actions := panel(ui)
-	anchor(actions,.5,1,-454,-130,454,-18)
+	anchor(actions,.5,1,-445,-146,445,-18)
 	var commands := col(actions)
 	var info := row(commands)
 	grow(label(info,"Разведчики     %d ОЗ    /    %d очк. хода" % [c.hp,c.mp],18))
@@ -252,8 +310,14 @@ func hud() -> void:
 	var project: String = e.tech[c.research].name+"  %d/%d" % [c.points,ceilf(e.tech[c.research].points*e.speed)] if c.research else "Наука свободна"
 	grow(label(actions_row,project,16,GREEN))
 	button(actions_row,"Завершить ход   →",end_turn,true)
+	if c.research: meter(commands,c.points,e.tech[c.research].points*e.speed,BLUE)
+	elif c.queue: meter(commands,c.work,e.buildings[c.queue[0]].time*e.speed,OCHRE)
 	if game.s.end!="": result()
 	elif game.s.event>=0: event_dialog()
+
+func toggle_panels() -> void:
+	compact=not compact
+	hud()
 
 func inspect_cell(body: Control) -> void:
 	var c := game.me
@@ -319,7 +383,17 @@ func science() -> void:
 	var chain := []
 	e.chain(c.target,chain)
 	var network := preload("res://scripts/ui/network.gd").new()
-	page.add_child(network)
+	var zoom_row := row(page)
+	grow(label(zoom_row,"Сеть открытий  ·  %d%%"%roundi(zoom_chart*100),16,BLUE))
+	button(zoom_row,"−",chart_scale.bind(-.25),false,"Уменьшить",zoom_chart>1.)
+	button(zoom_row,"+",chart_scale.bind(.25),false,"Увеличить",zoom_chart<2.)
+	var viewport := ScrollContainer.new()
+	page.add_child(viewport)
+	viewport.custom_minimum_size.y=205*zoom_chart
+	viewport.add_child(network)
+	grow(network)
+	network.custom_minimum_size.x=745*zoom_chart
+	network.scale_factor=zoom_chart
 	network.setup(self,game,chain)
 	label(page,"Щёлкните по открытию, чтобы закрепить цель. Зелёный — изучено, золотой — доступно, серый — нужны условия.",15,INK,true)
 	var names := PackedStringArray()
@@ -333,7 +407,7 @@ func science() -> void:
 		var t: Dictionary = e.tech[k]
 		var missing := e.missing(c,k,true)
 		var active: bool = c.research==k
-		var color := (Color("ffe2a0") if not missing or active else Color("e2dfd3"))
+		var color := (Color("51412a") if not missing or active else Color("192e42"))
 		var card := col(panel(page,color))
 		var line := row(card)
 		grow(label(line,t.name,20))
@@ -345,6 +419,10 @@ func science() -> void:
 		if not active:
 			label(card,"Расход · "+e.describe(t.cost),16,INK,true)
 			if missing: label(card,"Требуется · "+missing,16,OCHRE,true)
+
+func chart_scale(by: float) -> void:
+	zoom_chart=clampf(zoom_chart+by,1.,2.)
+	science()
 
 func pin(key: String) -> void:
 	game.me.target = key
@@ -376,7 +454,7 @@ func economy() -> void:
 		var need := e.missing(c,k,false)
 		var built: bool = k in c.built
 		var queued: bool = k in c.queue
-		var card := col(panel(page,Color("d4e5bf") if built else Color("f5eace")))
+		var card := col(panel(page,Color("164338") if built else Color("192e42")))
 		var line := row(card)
 		grow(label(line,b.name,19))
 		button(line,"Готово" if built else ("В очереди" if queued else "Строить · %d ход."%ceili(b.time*e.speed/e.labor(c))),order.bind(k,false),true,need,not need and not built and not queued)
