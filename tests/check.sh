@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+godot --headless --editor --quit 2>&1 | tee "$log"
+godot --headless --script res://tests/simulation.gd 2>&1 | tee -a "$log"
+if test -f tests/interface.gd; then
+  godot --headless --script res://tests/interface.gd 2>&1 | tee -a "$log"
+fi
+grep -q ATLAS_SIM_OK "$log"
+! grep -E 'SCRIPT ERROR:|ERROR:|Parse Error' "$log" || exit 1

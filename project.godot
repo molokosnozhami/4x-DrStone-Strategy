@@ -1,0 +1,22 @@
+; Godot 4
+config_version=5
+
+[application]
+config/name="Dr. Stone — Rebirth of Civilization"
+run/main_scene="res://scenes/atlas.tscn"
+config/features=PackedStringArray("4.4", "Forward Plus")
+config/use_custom_user_dir=true
+config/custom_user_dir_name="StoneAtlas"
+
+[display]
+window/size/viewport_width=1440
+window/size/viewport_height=900
+window/size/window_width_override=1280
+window/size/window_height_override=800
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+renderer/rendering_method="forward_plus"
+rendering_device/driver.linuxbsd="vulkan"
+anti_aliasing/quality/msaa_3d=1
