@@ -31,6 +31,7 @@ var skin: Color
 var blink := true
 var scale_px := 5.
 var progress := 1.
+var scene_card := false
 var transform_kind := ""
 var last_mood := -1
 var cells := []
@@ -146,6 +147,15 @@ func _draw() -> void:
 	for k in 48:
 		var v := Vector2.from_angle(k*TAU/48.)
 		draw_line(mid+v*unit*19.5,mid+v*unit*(20. if k%4 else 20.8),Color(accent,.45))
+	if scene_card:
+		var px := int(unit*2.7)
+		var stage := [["  ( ) ","   V  ","  /+\\ "," /~~~\\","'-----'"],[" _  _  "," | || |"," | || |","/|_||_|","| =@= |"],["   +   "," \\ | / ","  \\|/  ","  /|\\  "," / | \\ "]][id] as Array
+		var drift := cos(time*2.2)*unit
+		for y in stage.size():
+			draw_string(font,Vector2(12.,size.y-63.+px*y+drift),stage[y],HORIZONTAL_ALIGNMENT_LEFT,-1,px,accent)
+		for j in 3:
+			var d:=fmod(float(j)*.34+time*.41,1.)
+			draw_char(font,Vector2(24.+sin(d*9.)*8.,size.y-60.-d*36.),["o","*","/"][id],10,Color(accent,1.-d))
 	var fade := 0.
 	if transform_kind=="stone": fade=progress
 	if transform_kind=="revive": fade=1.-progress

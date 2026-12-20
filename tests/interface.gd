@@ -14,6 +14,12 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	snapshot("SETUP")
+	click_button(scene.ui,"Империя силы")
+	assert(scene.opts.player==2)
+	click_button(scene.ui,"Американская наука")
+	assert(scene.opts.player==1)
+	click_button(scene.ui,"Царство науки")
+	assert(scene.opts.player==0)
 	click_button(scene.ui,"Открыть атлас   →")
 	await process_frame
 	var first: int = scene.game.me.pos
@@ -31,6 +37,12 @@ func run() -> void:
 	scene.diplomacy()
 	scene.command.diplomacy(1)
 	scene.command.army()
+	scene.command.train("warrior")
+	assert(scene.game.me.units.size()==1)
+	scene.command.select_unit(scene.game.me.units[0].uid)
+	assert(scene.game.me.role=="warrior")
+	scene.command.select_unit(0)
+	assert(scene.game.me.role=="scout")
 	scene.command.warehouses()
 	scene.command.specialist(scene.game.s.heroes[0])
 	await process_frame
@@ -59,6 +71,9 @@ func run() -> void:
 	await process_frame
 	assert(scene.game.me.target=="sail")
 	snapshot("VIEW")
+	test_different_modes(scene)
+	await process_frame
+	await process_frame
 	scene.menu()
 	scene.queue_free()
 	await process_frame
@@ -78,3 +93,38 @@ func snapshot(tag: String) -> void:
 		picture.resize(1104,690)
 		var jpg := Marshalls.raw_to_base64(picture.save_jpg_to_buffer(.87))
 		for i in range(0,jpg.length(),3200): print(tag," ",jpg.substr(i,3200))
+
+func test_different_modes(scene: Node) -> void:
+	var profile: Dictionary=scene.prefs.duplicate()
+	scene.prefs.lite=1
+	scene.prefs.motion=0
+	scene.prefs.style=1
+	scene.apply_look()
+	scene.prefs=profile
+	scene.apply_look()
+	scene.science()
+	scene.chart_scale(.25)
+	scene.resume()
+	var paths: Dictionary=scene.game.paths(scene.game.me)
+	for target in paths:
+		if paths[target].route.size()>1:
+			scene.select(target,true)
+			assert(scene.game.me.pos==target and scene.map.glyphs.route.size()>2)
+			break
+	scene.game.s.medusa=1
+	scene.hud()
+	scene.command.protect(false)
+	assert(scene.game.me.mp==0)
+	for id in 17:
+		var picture:=scene.portrait(scene.ui,id,240,id%7) as Control
+		picture.bake()
+		assert(picture.cells.size()>220)
+		picture.queue_free()
+	scene.opts.size_id=3
+	var test_game=preload("res://scripts/core/session.gd").new()
+	test_game.start(scene.opts)
+	scene.enter(test_game)
+	assert(scene.map.meshes.land.instance_count==19200)
+	var start:=Time.get_ticks_usec()
+	for i in 20: scene.map.refresh()
+	print("ATLAS 19200 cells · mean refresh (us) ",(Time.get_ticks_usec()-start)/20)

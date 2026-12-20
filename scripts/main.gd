@@ -33,7 +33,9 @@ func _ready() -> void:
 		game.eco.order(game.me,"fire",true)
 		for step in 3: game.next_turn()
 		if "fire" in game.me.known:
-			print("ATLAS_LINUX_OK")
+			await get_tree().process_frame
+			await get_tree().process_frame
+			print("ATLAS_LINUX_OK · ",DisplayServer.get_name())
 			get_tree().quit()
 		else: get_tree().quit(1)
 		return
@@ -88,7 +90,7 @@ func setup_run() -> void:
 		var block := col(cell,4)
 		var heading := label(block,civ.leader,23,Color(civ.color).lightened(.62))
 		heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		portrait(block,index,193 if current else 169,5 if current else 0)
+		portrait(block,index,208 if current else 178,5 if current else 0).scene_card=true
 		button(block,["Царство науки","Американская наука","Империя силы"][index],choose_civ.bind(index),current)
 		label(block,civ.ability,16,OCHRE)
 		if current: label(block,civ.description,15,INK,true)

@@ -13,6 +13,7 @@ var contacts := preload("res://scripts/core/contacts.gd").new()
 var director := Director.new()
 var s: Dictionary
 var me: Dictionary
+var revealed := {}
 
 func start(opts: Dictionary) -> void:
 	rng.seed = opts.seed
@@ -52,6 +53,7 @@ func observe(c: Dictionary) -> void:
 			if s.forts.has(j): memory = "camp"
 			for other in s.nations:
 				if j in other.cities: memory = "city%d" % other.id
+			if c.id==me.id and not c.seen.has(j): revealed[j]=true
 			c.seen[j] = memory
 
 func paths(c: Dictionary) -> Dictionary:

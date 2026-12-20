@@ -28,6 +28,7 @@ func _init() -> void:
 	test_session()
 	test_winning_campaign()
 	test_strategy()
+	test_upgrade()
 	print("ATLAS_SIM_OK")
 	quit()
 
@@ -173,3 +174,33 @@ func test_strategy() -> void:
 		rules.objectives(g,c)
 		assert(g.s.end.begins_with("Победа"))
 	print("ATLAS_STRATEGY_OK")
+
+func test_upgrade() -> void:
+	const Session=preload("res://scripts/core/session.gd")
+	var s:=Session.new()
+	var options: Dictionary=Session.DEFAULTS.duplicate()
+	s.start(options)
+	s.found(s.me)
+	s.s.options.erase("learn")
+	s.s.forts.erase(s.s.island)
+	for key in ["island","next_uid","prison","medusa","ties","feedback"]: s.s.erase(key)
+	for c in s.s.nations:
+		for key in ["role","uid","units","roads","links","stores","guard","alternate","staff","strategy","goal","replan","contacts","capitals","peace_turn","statues"]:
+			c.erase(key)
+	for h in s.s.heroes:
+		for key in ["history","friends","captor"]: h.erase(key)
+	var world:=s.grid.snapshot()
+	world.erase("rivers")
+	var saves:=preload("res://scripts/core/saves.gd").new()
+	var path:=saves.path(98)
+	var file:=FileAccess.open(path,FileAccess.WRITE)
+	file.store_var({"version":1,"seed":3700,"turn":1,"name":"Atlas","time":"legacy"})
+	file.store_var({"world":world,"session":s.s,"state":s.rng.state})
+	file.close()
+	var imported=saves.restore(98)
+	assert(imported.me.pos==s.me.pos and imported.s.island==-1 and imported.me.stock==s.me.stock)
+	imported.next_turn()
+	assert(imported.s.turn==2 and saves.save(imported,98))
+	assert(saves.restore(98).s==imported.s)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	print("ATLAS_SAVE_UPGRADE_OK")

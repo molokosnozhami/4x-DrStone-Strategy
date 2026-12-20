@@ -65,7 +65,7 @@ func bind(atlas: Node3D) -> void:
 
 func sync() -> void:
 	var first:=known.is_empty()
-	var now: Dictionary=session.me.seen if first else session.me.visible
+	var now: Dictionary=session.me.seen if first else session.revealed
 	for i in now:
 		if not known.has(i):
 			reveal[i] = clock
@@ -247,7 +247,10 @@ func _draw() -> void:
 			var badge: String = ["-O-O-","[^^]"," \\V/ "," <^> "," .oO. "," _/~ ","[=.=]","/^^^\\"," >o< "," =v= "," /|> ","[+^+]","(###)"][h.id%13]
 			actor(location(100+h.id,h.pos)+Vector2(-.23,.33)*pitch,"scout",Color("ffbb57"),"walk" if actor_tracks.has(100+h.id) else "",badge)
 	for c in session.s.nations:
-		if c.defeated or not me.visible.has(c.pos): continue
+		if c.defeated: continue
+		for u in c.get("units",[]):
+			if me.visible.has(u.pos): actor(location(200+u.uid,u.pos),u.role,Color(session.eco.civs[c.id].color).lightened(.25),"")
+		if not me.visible.has(c.pos): continue
 		var pos := location(c.id,c.pos)
 		var state := action if c.id==me.id else ""
 		if state=="build": role_worker(pos,"builder")
@@ -259,8 +262,6 @@ func _draw() -> void:
 			state="run" if route.size()>3 else "walk"
 		var role: String = "ship" if grid.tiles[c.pos]==0 else c.get("role","scout")
 		actor(pos+Vector2(.26,.39)*pitch,role,Color(session.eco.civs[c.id].color).lightened(.38),state)
-		for u in c.get("units",[]):
-			if me.visible.has(u.pos): actor(location(200+u.uid,u.pos),u.role,Color(session.eco.civs[c.id].color).lightened(.25),"")
 	if quality>0 and speed>0:
 		if quality>0:
 			for k in 3:

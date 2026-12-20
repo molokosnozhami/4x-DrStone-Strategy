@@ -291,6 +291,8 @@ func refresh_type(me: Dictionary) -> void:
 	mat.set_shader_parameter("zoom",camera.size)
 	var dirty: Dictionary=last_visible.duplicate()
 	dirty.merge(me.visible)
+	dirty.merge(game.revealed)
+	game.revealed.clear()
 	last_visible=me.visible.duplicate()
 	var indices: Array=range(grid.tiles.size()) if rebuild else dirty.keys()
 	for i in indices:
