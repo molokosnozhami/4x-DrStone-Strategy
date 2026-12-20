@@ -26,6 +26,7 @@ func _init() -> void:
 			assert(paths[k].cost <= 3 and paths[k].route.back() == k)
 	test_economy(grid)
 	test_session()
+	test_winning_campaign()
 	print("ATLAS_SIM_OK")
 	quit()
 
@@ -84,3 +85,26 @@ func test_session() -> void:
 			if game.s.forts.has(game.grid.camps[0]): assert(game.strike(game.me,game.grid.camps[0]))
 		assert(not game.s.forts.has(game.grid.camps[0]))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(saves.path(99)))
+
+func test_winning_campaign() -> void:
+	const Session = preload("res://scripts/core/session.gd")
+	var game := Session.new()
+	var options: Dictionary = Session.DEFAULTS.duplicate()
+	options.difficulty = 0
+	options.events = 0
+	options.victory = 2
+	options.raids = 0
+	game.start(options)
+	var c := game.me
+	assert(game.found(c))
+	for turn in 160:
+		if game.s.finished: break
+		for k in game.eco.civs[0].plan:
+			if c.queue.is_empty() and game.eco.order(c,k,false): break
+		for k in game.eco.tech:
+			if game.eco.order(c,k,true): break
+		if c.revived<2: game.eco.revive(c,"Учёный")
+		game.ability(c)
+		game.next_turn()
+	print("ATLAS victory test · ",game.s.turn," · ",game.s.end)
+	assert(game.s.end.begins_with("Победа") and "moon" in c.known)

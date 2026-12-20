@@ -242,8 +242,8 @@ func inspect_cell(body: Control) -> void:
 	var e := game.eco
 	var g := game.grid
 	var i := selected
-	var known := c.seen.has(i)
-	var visible_now := c.visible.has(i)
+	var known: bool = c.seen.has(i)
+	var visible_now: bool = c.visible.has(i)
 	label(body,"ГЕКС   %d  /  %d" % [i%g.width,i/g.width],15,OCHRE)
 	label(body,Grid.NAMES[g.tiles[i]] if known else "Белое пятно",24)
 	if known:
@@ -306,7 +306,7 @@ func science() -> void:
 	for k in e.tech:
 		var t: Dictionary = e.tech[k]
 		var missing := e.missing(c,k,true)
-		var taken := k in c.known
+		var taken: bool = k in c.known
 		var active: bool = c.research==k
 		var color := Color("c6e5bb") if taken else (Color("ffe2a0") if not missing or active else Color("e2dfd3"))
 		var card := col(panel(page,color))
@@ -349,8 +349,8 @@ func economy() -> void:
 	for k in e.buildings:
 		var b: Dictionary = e.buildings[k]
 		var need := e.missing(c,k,false)
-		var built := k in c.built
-		var queued := k in c.queue
+		var built: bool = k in c.built
+		var queued: bool = k in c.queue
 		var card := col(panel(page,Color("d4e5bf") if built else Color("f5eace")))
 		var line := row(card)
 		grow(label(line,b.name,19))

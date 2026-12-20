@@ -15,7 +15,6 @@ var trees := true
 var active := -1
 var dragging := false
 var previous_lod := false
-var last_known := {}
 
 func _ready() -> void:
 	add_child(camera)
