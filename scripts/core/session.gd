@@ -203,10 +203,10 @@ func next_turn() -> void:
 		if c.defeated: continue
 		if c.pos in c.cities: c.hp = mini(100,c.hp+8)
 		c.mp = int(eco.rules.march)
-		if s.options.victory != 1 and "moon" in c.known: finish(c.id,"Тайна окаменения")
-		if s.options.victory != 1 and c.revived>=eco.rules.growth and c.stability>=80 and c.stock.food>0:
+		if s.options.victory in [0,2] and "moon" in c.known: finish(c.id,"Тайна окаменения")
+		if s.options.victory in [0,3] and c.revived>=eco.rules.growth and c.stability>=80 and c.stock.food>0:
 			finish(c.id,"Возрождение")
-	if s.turn==int(eco.rules.turn_limit) and s.options.victory!=2:
+	if s.turn==int(eco.rules.turn_limit) and s.options.victory in [0,1]:
 		var best: Dictionary = s.nations[0]
 		for c in s.nations:
 			if score(c)>score(best): best=c

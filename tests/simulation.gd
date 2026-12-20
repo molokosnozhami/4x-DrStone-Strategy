@@ -93,6 +93,7 @@ func test_winning_campaign() -> void:
 	options.difficulty = 0
 	options.events = 0
 	options.victory = 2
+	options.speed = 0
 	options.raids = 0
 	game.start(options)
 	var c := game.me
