@@ -25,6 +25,7 @@ func _init() -> void:
 		for k in paths:
 			assert(paths[k].cost <= 3 and paths[k].route.back() == k)
 	test_economy(grid)
+	test_session()
 	print("ATLAS_SIM_OK")
 	quit()
 
@@ -44,3 +45,42 @@ func test_economy(grid: RefCounted) -> void:
 		assert(c.revived == 1)
 		assert("moon" in c.known)
 		assert(c.built.size() == eco.buildings.size())
+
+func test_session() -> void:
+	var saves := preload("res://scripts/core/saves.gd").new()
+	const Session = preload("res://scripts/core/session.gd")
+	for i in 3:
+		var game = Session.new()
+		var opts: Dictionary = Session.DEFAULTS.duplicate()
+		opts.player = i
+		opts.victory = 1
+		opts.seed += i
+		game.start(opts)
+		assert(game.found(game.me))
+		assert(not game.found(game.me))
+		var scout = game.s.heroes.filter(func(h): return game.grid.dist(h.pos,game.me.pos)==2 and h.wake==1)[0]
+		assert(game.move(game.me,scout.pos))
+		game.me.stability = 100
+		scout.id = i
+		assert(game.recruit(game.me,scout,true) and not game.recruit(game.me,scout,false))
+		assert(saves.save(game,99))
+		var clone = saves.restore(99)
+		assert(clone.s==game.s and clone.grid.snapshot()==game.grid.snapshot() and clone.rng.state==game.rng.state)
+		for n in 150:
+			game.resolve(false)
+			game.next_turn()
+			if n<5:
+				clone.next_turn()
+				assert(game.s==clone.s and game.rng.state==clone.rng.state)
+		assert(game.s.turn==151 and game.s.end.begins_with("Поражение"))
+		for c in game.s.nations:
+			if c.id!=i: assert(c.cities.size()>=1 and c.built.size()>=4)
+		assert(game.s.heroes.any(func(h): return h.owner>=0 and h.owner!=i))
+		print("ATLAS 150 turns · ",i," · ", game.s.end)
+		game.s.end = ""
+		game.me.pos = game.grid.near(game.grid.camps[0])[0]
+		for n in 3:
+			game.me.mp = 4
+			if game.s.forts.has(game.grid.camps[0]): assert(game.strike(game.me,game.grid.camps[0]))
+		assert(not game.s.forts.has(game.grid.camps[0]))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(saves.path(99)))
