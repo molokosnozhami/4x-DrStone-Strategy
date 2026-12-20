@@ -24,5 +24,23 @@ func _init() -> void:
 		assert(not paths.has(start+1) and paths.size() > 5)
 		for k in paths:
 			assert(paths[k].cost <= 3 and paths[k].route.back() == k)
+	test_economy(grid)
 	print("ATLAS_SIM_OK")
 	quit()
+
+func test_economy(grid: RefCounted) -> void:
+	var eco = preload("res://scripts/core/economy.gd").new()
+	for id in 3:
+		var c: Dictionary = eco.nation(id,grid.starts[id])
+		c.cities.append(c.pos)
+		assert(not eco.order(c,"moon",true))
+		for turn in 160:
+			for k in eco.civs[id].plan:
+				if c.queue.is_empty() and eco.order(c,k,false): break
+			for k in eco.tech:
+				if eco.order(c,k,true): break
+			eco.tick(c,grid)
+			if c.revived == 0: eco.revive(c,"Фермер")
+		assert(c.revived == 1)
+		assert("moon" in c.known)
+		assert(c.built.size() == eco.buildings.size())
