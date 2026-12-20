@@ -12,11 +12,28 @@ weston --backend=headless-backend.so --renderer=pixman --shell=kiosk-shell.so --
 compositor=$!
 trap 'kill "$compositor" || true' EXIT
 export WAYLAND_DISPLAY=wayland-test
+# The socket can exist before Weston publishes the registry. Require wl_shm.
+ready=0
 for i in {1..50}; do
-  if test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"; then break; fi
+  if timeout 2 wayland-info > /tmp/registry 2>/dev/null && grep -q wl_shm /tmp/registry; then
+    ready=1
+    break
+  fi
   sleep .2
 done
-if ! test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"; then cat /tmp/weston.log; exit 1; fi
-timeout 28 "$app" --verbose --disable-vsync --display-driver wayland "${args[@]}" 2>&1 | tee /tmp/wayland.log || { cat /tmp/weston.log; exit 1; }
-grep -q ATLAS_LINUX_OK /tmp/wayland.log
+if test "$ready" != 1; then cat /tmp/weston.log; exit 1; fi
+for attempt in 1 2 3; do
+  if timeout 28 "$app" --verbose --disable-vsync --display-driver wayland "${args[@]}" > /tmp/wayland.log 2>&1; then
+    break
+  fi
+  cat /tmp/wayland.log
+  if ! grep -q "Can't obtain the Wayland shared memory global" /tmp/wayland.log || test "$attempt" = 3; then
+    cat /tmp/weston.log
+    exit 1
+  fi
+  sleep 1
+done
+cat /tmp/wayland.log
+grep -q 'ATLAS_LINUX_OK · X11' /tmp/x11.log
+grep -q 'ATLAS_LINUX_OK · Wayland' /tmp/wayland.log
 if grep 'ERROR:' /tmp/{x11,wayland}.log; then exit 1; fi
