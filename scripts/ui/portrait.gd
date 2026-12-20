@@ -52,7 +52,7 @@ func init(index: int, height: int, moving: bool, emotion := 0) -> void:
 		create_tween().tween_property(self,"modulate:a",1.,.23)
 
 func _process(dt: float) -> void:
-	if not motion: return
+	if not motion or not is_visible_in_tree(): return
 	time+=dt
 	tick+=dt
 	if tick<.064: return

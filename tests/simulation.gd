@@ -168,6 +168,7 @@ func test_strategy() -> void:
 			rival.defeated=goal==5
 			rules.tie(g,c.id,rival.id).pact="Союз"
 		c.links[99]=[]
+		c.known=["radio"]
 		c.built=["array"]
 		c.stock.chip=30
 		c.stock.parts=30

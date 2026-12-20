@@ -20,6 +20,7 @@ var config := ConfigFile.new()
 
 func _ready() -> void:
 	setup()
+	get_tree().auto_accept_quit=false
 	add_child(soundtrack)
 	add_child(map)
 	add_child(map.glyphs)
@@ -36,7 +37,7 @@ func _ready() -> void:
 			await get_tree().process_frame
 			await get_tree().process_frame
 			print("ATLAS_LINUX_OK · ",DisplayServer.get_name())
-			get_tree().quit()
+			await quit_game()
 		else: get_tree().quit(1)
 		return
 	config.load("user://settings.cfg")
@@ -45,6 +46,15 @@ func _ready() -> void:
 	scale_ui = config.get_value("video","scale",1.0)
 	map.trees = config.get_value("video","trees",true)
 	menu()
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree():
+		quit_game()
+
+func quit_game() -> void:
+	soundtrack.silence()
+	await get_tree().create_timer(.12).timeout
+	get_tree().quit()
 
 func menu() -> void:
 	playing = false
@@ -74,7 +84,7 @@ func menu() -> void:
 	button(left,"Энциклопедия",guide)
 	button(left,"Настройки",settings)
 	button(left,"Об игре",about)
-	button(left,"Выход",get_tree().quit)
+	button(left,"Выход",quit_game)
 	label(left,"ЗЕМЛЯ     /     23° 26′     /     1 а. е.",15,BLUE)
 	if save_error!="": label(left,save_error,16,OCHRE)
 
@@ -131,6 +141,10 @@ func apply_look() -> void:
 	map.glyphs.quality=0 if prefs.lite else prefs.quality
 	map.density=[.7,1.,1.4][prefs.density]
 	map.glyphs.speed=float(prefs.motion)
+	if not prefs.motion:
+		map.glyphs.route.clear()
+		map.glyphs.action=""
+		map.glyphs.actor_tracks.clear()
 	globe.material.set_shader_parameter("motion",float(prefs.motion))
 	if playing: map.refresh()
 
@@ -204,7 +218,7 @@ func guide() -> void:
 		["03   Встречи","Золотые кристаллы отмечают свободных специалистов. Подойдите на соседнюю клетку. Подарок повышает шанс найма. Красный лагерь можно атаковать раз за ход. В своём поселении отряд лечится."],
 		["04   Возрождение","После оптики стройте лабораторию и исследуйте возрождение. Она начнёт превращать стекло в эликсир. Выберите профессию в разделе хозяйства. Следите за жильём и едой."],
 		["05   Победа","По умолчанию побеждает первый, кто раскроет тайну окаменения или возродит 20 жителей при стабильности от 80 и запасе пищи. После 150 ходов сравниваются очки. Потеря отряда или нулевая стабильность означают поражение."],
-		["06   Новые пути к победе","Мировой союз требует соглашений с обеими державами. Военная победа наступает после выбытия соперников. Для промышленной соедините два внешних склада со столицей, постройте завод электроники и накопите 30 схем и 30 деталей."],
+		["06   Новые пути к победе","Мировой союз требует радиосвязи и соглашений с обеими державами. Военная победа наступает после выбытия соперников. Для промышленной соедините два внешних склада со столицей, постройте завод электроники и накопите 30 схем и 30 деталей."],
 		["07   Остров","Морской отряд строится после паруса в прибрежном городе. Каждые 40 ходов Ибара посылает импульс. Запасите 4 стекла для отражения или уничтожьте цитадель на северном острове."],
 		["08   Клавиши","Пробел — ход · F — отряд · N — наука · B — хозяйство · F5 / F9 — быстрая запись и загрузка · Esc — меню. Автосохранение обновляется при старте игры и после каждого хода."]]:
 		label(page,pair[0],21,GREEN)

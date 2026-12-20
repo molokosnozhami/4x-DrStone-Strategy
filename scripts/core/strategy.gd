@@ -195,7 +195,7 @@ func objectives(g: RefCounted,c: Dictionary) -> void:
 		if other.id==c.id: continue
 		if tie(g,c.id,other.id).pact=="Союз" and not other.defeated: allies+=1
 		if other.defeated: vanquished+=1
-	if mode in [0,4] and allies==2: g.finish(c.id,"Мировой союз")
+	if mode in [0,4] and allies==2 and "radio" in c.known: g.finish(c.id,"Мировой союз")
 	if mode in [0,5] and vanquished==2: g.finish(c.id,"Военное превосходство")
 	if mode in [0,6] and "array" in c.built and c.links.size()>=2 and c.stock.chip>=30 and c.stock.parts>=30:
 		g.finish(c.id,"Промышленная независимость")
@@ -227,6 +227,11 @@ func plan(g: RefCounted,c: Dictionary) -> void:
 	for town in c.stores: g.eco.logistics.link(c,town,g.grid,g.eco)
 	if c.strategy in ["Завоевание","Оборона"] and c.stock.food>25 and c.units.size()<2:
 		train(g,c,"warrior")
+	if c.strategy=="Дипломатия" and "lab" in c.built and c.stock.food>24:
+		for h in g.s.heroes:
+			if h.owner>=0 and h.owner!=c.id and h.loyalty<55:
+				g.contacts.persuade(g,c,h)
+				break
 	if c.strategy=="Индустрия" and "mill" in c.built and "mill" not in c.staff: g.eco.logistics.assign(c,"mill")
 
 func troops(g: RefCounted,c: Dictionary) -> void:

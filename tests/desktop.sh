@@ -5,7 +5,7 @@ export HOME=/tmp/user XDG_RUNTIME_DIR=/tmp/runtime LIBGL_ALWAYS_SOFTWARE=1
 mkdir -p "$HOME" "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
 app=/game/StoneAtlas.x86_64
-args=(--audio-driver Dummy --rendering-method gl_compatibility --quit-after 10 -- --check-campaign)
+args=(--audio-driver Dummy --rendering-method gl_compatibility -- --check-campaign)
 timeout 60 xvfb-run -a "$app" --display-driver x11 "${args[@]}" 2>&1 | tee /tmp/x11.log
 grep -q ATLAS_LINUX_OK /tmp/x11.log
 weston --backend=headless-backend.so --renderer=pixman --shell=kiosk-shell.so --width=1440 --height=900 --socket=wayland-test --idle-time=0 >/tmp/weston.log 2>&1 &

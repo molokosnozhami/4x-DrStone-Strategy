@@ -69,3 +69,16 @@ func cue(note: int) -> void:
 		sounds[note]=stream(pcm,false)
 	effects.stream=sounds[note]
 	effects.play()
+
+func silence() -> void:
+	enabled=false
+	era=-1
+	music.stop()
+	effects.stop()
+	music.stream=null
+	effects.stream=null
+	loops.clear()
+	sounds.clear()
+
+func _exit_tree() -> void:
+	silence()

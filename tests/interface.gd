@@ -75,6 +75,8 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	scene.menu()
+	scene.soundtrack.silence()
+	await create_timer(.15).timeout
 	scene.queue_free()
 	await process_frame
 	print("ATLAS_UI_OK")
@@ -88,11 +90,11 @@ func click_button(root_node: Control, title: String) -> void:
 	assert(false,"Missing button "+title)
 
 func snapshot(tag: String) -> void:
-	if DisplayServer.get_name()!="headless":
-		var picture = root.get_texture().get_image()
-		picture.resize(1104,690)
-		var jpg := Marshalls.raw_to_base64(picture.save_jpg_to_buffer(.87))
-		for i in range(0,jpg.length(),3200): print(tag," ",jpg.substr(i,3200))
+	if DisplayServer.get_name()=="headless": return
+	var picture: Image=root.get_texture().get_image()
+	assert(not picture.is_empty() and picture.get_width()>=800)
+	if OS.get_environment("ATLAS_CAPTURES")!="":
+		picture.save_png(OS.get_environment("ATLAS_CAPTURES").path_join(tag+".png"))
 
 func test_different_modes(scene: Node) -> void:
 	var profile: Dictionary=scene.prefs.duplicate()

@@ -92,6 +92,7 @@ func track(id: int, pos: int, exists: bool) -> void:
 	last_units[id] = pos
 
 func effect(key: String) -> void:
+	if speed==0: return
 	action = key
 	action_time = clock
 	flash = .38
@@ -101,7 +102,7 @@ func travel_path(path: Array) -> void:
 	travel = clock
 
 func _process(dt: float) -> void:
-	if world==null or not visible: return
+	if world==null or not visible or speed==0: return
 	frame_time += dt
 	clock += dt*speed
 	if frame_time < 1.0/[12.,24.,45.][quality] and route.is_empty() and not world.dragging: return

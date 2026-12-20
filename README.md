@@ -4,7 +4,7 @@
 
 ![Экспедиция в мире 3700](documentation/atlas.jpg)
 
-[Главное меню](documentation/globe.jpg) · [Научная дорожная карта](documentation/research.jpg)
+[Главное меню](documentation/globe.jpg) · [Выбор цивилизации](documentation/leaders.jpg) · [Досье картографа](documentation/hero.jpg)
 
 ## Запуск на Arch Linux
 
