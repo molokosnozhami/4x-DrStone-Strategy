@@ -8,6 +8,8 @@ const DEFAULTS := {"seed":3700,"size_id":0,"kind":0,"player":0,"difficulty":1,
 var grid := Grid.new()
 var eco := Economy.new()
 var rng := RandomNumberGenerator.new()
+var strategy := preload("res://scripts/core/strategy.gd").new()
+var contacts := preload("res://scripts/core/contacts.gd").new()
 var director := Director.new()
 var s: Dictionary
 var me: Dictionary
@@ -24,11 +26,12 @@ func start(opts: Dictionary) -> void:
 	for p in grid.camps:
 		s.forts[p] = int(eco.rules.camp_hp)
 	var shift := rng.randi_range(0,2)
-	for i in (opts.people+1)*3:
+	for i in (13 if opts.people==3 else (opts.people+1)*3):
 		var origin: int = grid.starts[(i+shift)%3]
 		var candidates := grid.disk(origin,3).filter(func(p): return grid.dist(origin,p)==2+i/3%2)
 		var pos: int = candidates[rng.randi_range(0,candidates.size()-1)]
 		s.heroes.append({"id":i,"pos":pos,"owner":-1,"wake":1+(i/3)*9,"loyalty":65,"asked":[0,0,0]})
+	strategy.initialize(self)
 	for c in s.nations:
 		observe(c)
 	notify("Заложите первое поселение на зелёной клетке. Стоимость первого основания нулевая.")
@@ -40,7 +43,9 @@ func notify(message: String) -> void:
 func observe(c: Dictionary) -> void:
 	c.visible.clear()
 	var radius: int = eco.rules.sight + c.bonus.get("vision",0) + int("optics" in c.known) + int("radio" in c.known)
-	for origin in c.cities + [c.pos]:
+	var origins: Array=c.cities+[c.pos]
+	for unit in c.units: origins.append(unit.pos)
+	for origin in origins:
 		for j in grid.disk(origin,radius if origin==c.pos else 3):
 			c.visible[j] = true
 			var memory: String = grid.sites.get(j,"")
@@ -53,17 +58,22 @@ func paths(c: Dictionary) -> Dictionary:
 	var costs: Array = eco.rules.movement.duplicate()
 	if "sail" in c.known: costs[0] = 2
 	if c.id == 2: costs[2] = 1
+	if c.role=="ship": costs=[1,0,0,0,0,0,0,0,0,0]
 	var blocked := {}
 	for p in s.forts:
 		if c.visible.has(p): blocked[p] = true
 	for other in s.nations:
+		if other.defeated: continue
 		if other.id != c.id and c.visible.has(other.pos): blocked[other.pos] = true
+		for unit in other.units:
+			if c.visible.has(unit.pos): blocked[unit.pos]=true
 	return grid.reachable(c.pos,c.mp,costs,c.seen,blocked)
 
 func move(c: Dictionary, dest: int) -> bool:
 	var available := paths(c)
 	if not available.has(dest): return false
 	for p in available[dest].route:
+		c.guard=false
 		c.pos = p
 		observe(c)
 	c.mp -= available[dest].cost
@@ -86,6 +96,7 @@ func found(c: Dictionary) -> bool:
 	if not can_found(c): return false
 	if not c.cities.is_empty(): eco.change(c,{"wood":15,"stone":10,"food":10},-1)
 	c.cities.append(c.pos)
+	eco.logistics.setup(c)
 	observe(c)
 	if c.id == me.id: notify("Поселение основано. Откройте «Наука» и выберите обжиг.")
 	return true
@@ -113,6 +124,7 @@ func strike(c: Dictionary, p: int) -> bool:
 	c.mp = 0
 	var power: float = eco.rules.attack*eco.civs[c.id].attack + c.bonus.get("attack",0) + c.xp
 	if "forge" in c.built: power += 6
+	if c.role in ["ship","warrior"]: power+=10
 	if grid.tiles[c.pos]==3: power += 4
 	s.forts[p] -= roundi(power)
 	if s.forts[p] <= 0:
@@ -128,14 +140,22 @@ func strike(c: Dictionary, p: int) -> bool:
 
 func check_health(c: Dictionary) -> void:
 	if c.hp>0 and c.stability>0: return
+	if c.hp<=0 and c.stability>0 and c.units:
+		strategy.swap(c,c.units[0].uid)
+		c.units.pop_front()
+		observe(c)
+		return
 	c.defeated = true
 	if c.id==me.id: finish(-1,"Экспедиция потеряна")
 
 func available(c: Dictionary, h: Dictionary) -> bool:
-	return h.wake<=s.turn and h.owner<0 and grid.dist(h.pos,c.pos)<=1 and h.asked[c.id]<s.turn
+	return h.captor<0 and h.wake<=s.turn and h.owner<0 and grid.dist(h.pos,c.pos)<=1 and h.asked[c.id]<s.turn
 
 func chance(c: Dictionary, h: Dictionary, gift: bool) -> int:
-	return mini(100,30+c.stability/4+c.known.size()*2+int(eco.people[h.id].likes==c.id)*20+int(gift)*35)
+	var friends:=0
+	for other in s.heroes:
+		if other.owner==c.id and eco.people[h.id].friend==other.id: friends+=10
+	return mini(100,30+friends+h.history[c.id]+int(c.bonus.get("trust",0))+c.stability/4+c.known.size()*2+int(eco.people[h.id].likes==c.id)*20+int(gift)*35)
 
 func recruit(c: Dictionary, h: Dictionary, gift: bool) -> bool:
 	if not available(c,h) or (gift and c.stock.food<5): return false
@@ -145,16 +165,14 @@ func recruit(c: Dictionary, h: Dictionary, gift: bool) -> bool:
 	if rng.randi_range(1,100)>chance(c,h,gift):
 		if c.id==me.id: notify(person.name+" пока отклоняет предложение")
 		return false
-	h.owner = c.id
 	h.loyalty = 85 if gift else 65
-	c.bonus[person.stat] = c.bonus.get(person.stat,0)+person.value
-	observe(c)
+	contacts.join(self,c,h)
 	notify(person.name + " присоединяется к лидеру " + eco.civs[c.id].leader)
 	return true
 
 func trade(id: int) -> bool:
 	var other: Dictionary = s.nations[id]
-	if id==me.id or other.defeated or s.traded[id]>=s.turn: return false
+	if id==me.id or strategy.tie(self,me.id,id).pact=="Война" or other.defeated or s.traded[id]>=s.turn: return false
 	var cost := {"food":6}
 	var goods := {"stone":4,"wood":4}
 	if not eco.enough(me,cost) or not eco.enough(other,goods): return false
@@ -164,6 +182,8 @@ func trade(id: int) -> bool:
 	eco.change(other,goods,-1)
 	s.relations[id] = mini(100,s.relations[id]+5)
 	s.traded[id] = s.turn
+	var t:=strategy.tie(self,me.id,id)
+	t.trust=mini(100,t.trust+5)
 	return true
 
 func resolve(accept: bool) -> void:
@@ -191,10 +211,14 @@ func finish(winner: int, reason: String) -> void:
 	s.finished = true
 
 func next_turn() -> void:
-	if s.end!="" or s.event>=0 or me.defeated: return
+	if s.end!="" or s.event>=0 or me.defeated or s.medusa==1: return
+	strategy.exchanges(self)
 	for c in s.nations:
 		if c.defeated: continue
-		if c.id!=me.id: director.manage(self,c)
+		if c.id!=me.id:
+			strategy.plan(self,c)
+			director.manage(self,c)
+			strategy.troops(self,c)
 		elif c.auto: director.explore(self,c)
 		for message in eco.tick(c,grid):
 			if c.id==me.id: notify(message)
@@ -203,6 +227,10 @@ func next_turn() -> void:
 		if c.defeated: continue
 		if c.pos in c.cities: c.hp = mini(100,c.hp+8)
 		c.mp = int(eco.rules.march)
+		for u in c.units:
+			u.mp=int(eco.rules.march)
+			if u.pos in c.cities: u.hp=mini(100,u.hp+8)
+		strategy.objectives(self,c)
 		if s.options.victory in [0,2] and "moon" in c.known: finish(c.id,"Тайна окаменения")
 		if s.options.victory in [0,3] and c.revived>=eco.rules.growth and c.stability>=80 and c.stock.food>0:
 			finish(c.id,"Возрождение")
@@ -214,6 +242,24 @@ func next_turn() -> void:
 	s.turn += 1
 	director.wander(self)
 	for c in s.nations: observe(c)
+	if s.turn%40==0 and s.forts.has(s.island) and s.options.raids>0 and not s.end:
+		s.medusa=1
+		notify("Перехвачен сигнал окаменения. Ибара готовит импульс.")
 	var interval: int = [0,12,6][s.options.events]
 	if interval>0 and s.turn%interval==0 and s.end=="":
 		s.event = rng.randi_range(0,eco.rules.events.size()-1)
+
+func shield(use_glass: bool) -> void:
+	if s.medusa!=1: return
+	if use_glass:
+		if me.stock.glass<4: return
+		me.stock.glass-=4
+		notify("Стеклянный экран защитил отряд")
+	else:
+		me.hp=maxi(1,me.hp-24)
+		me.mp=0
+		me.stock.statue+=1
+		me.stability=maxi(0,me.stability-7)
+		notify("Импульс остановил отряд до следующего хода")
+		check_health(me)
+	s.medusa=0

@@ -73,6 +73,7 @@ func sync() -> void:
 		track(100+h.id,h.pos,h.wake<=session.s.turn and h.owner<0)
 	for c in session.s.nations:
 		track(c.id,c.pos,not c.defeated)
+		for unit in c.units: track(200+unit.uid,unit.pos,not c.defeated)
 	queue_redraw()
 
 func track(id: int, pos: int, exists: bool) -> void:
@@ -213,7 +214,7 @@ func _draw() -> void:
 		elif code=="camp": letters(ART.camp,at,pitch*.95,Color("ff6a61"))
 		elif not far and ART.has(code): letters(ART[code],at+Vector2.DOWN*.2*pitch,pitch*.65,Color("c5cede"),0.,amount)
 	for h in session.s.heroes:
-		if h.owner<0 and h.wake<=now and me.visible.has(h.pos):
+		if h.captor<0 and h.owner<0 and h.wake<=now and me.visible.has(h.pos):
 			var badge: String = ["-O-O-","[^^]"," \\V/ "," <^> "," .oO. "," _/~ ","[=.=]","/^^^\\"," >o< "," =v= "," /|> ","[+^+]","(###)"][h.id%13]
 			actor(location(100+h.id,h.pos)+Vector2(-.23,.33)*pitch,"scout",Color("ffbb57"),"walk" if actor_tracks.has(100+h.id) else "",badge)
 	for c in session.s.nations:
