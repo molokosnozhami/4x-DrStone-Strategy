@@ -256,7 +256,7 @@ func _draw() -> void:
 		if not far and code=="" and amount>.02:
 			if tile in [2,8] and world.trees:
 				for n in (3 if quality>0 else 1):
-					var seedling:=i*17+n*47
+					var seedling: int=i*17+n*47
 					var delta:=Vector2(.43*sin(seedling*4.8),.04+.23*n+.16*cos(seedling)) * pitch
 					var height:=pitch*(1.26+.27*sin(seedling*.65))
 					shadow(at+delta,height*.29)

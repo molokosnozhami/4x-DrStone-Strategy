@@ -408,7 +408,7 @@ func field_hud() -> void:
 	location.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var mini:=Map.new()
 	area.add_child(mini)
-	mini.setup(map)
+	mini.setup(map,true)
 	var caption:=label(area,"ОТКРЫТО    %d %%"%roundi(100.*c.seen.size()/g.tiles.size()),15,OCHRE)
 	caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var dock:=panel(ui,ink,14)

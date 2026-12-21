@@ -32,6 +32,22 @@ vec4 field(vec2 p){
 	vec2 b=vec2(cr.x-.5*(1.-parity),row+1.);
 	return mix(texture(biomes,(a+.5)/dims),texture(biomes,(b+.5)/dims),fract(cr.y));
 }
+// Analytic strokes of v, y, / and | avoid broken one-pixel stems when
+// the orthographic zoom is not an integer multiple of the bitmap font.
+float grass(vec2 st,float shape){
+	float y=st.y;
+	float center=.49+.058*sin(y*5.+shape*22.);
+	float gap=abs(st.x-center);
+	if(shape<.32){
+		gap=abs(gap-max(0.,.39-y*.82));
+	}else if(shape<.61){
+		gap=abs(gap-max(0.,.44-y*.49));
+	}else{
+		gap=abs(st.x-center-(shape-.8)*(y-.45)*2.3);
+	}
+	float stroke=1.-smoothstep(.028,.164,gap);
+	return stroke*smoothstep(-.05,.08,y)*(1.-smoothstep(.84,1.,y));
+}
 void fragment(){
 	float t=TIME*motion;
 	vec2 p=world;
@@ -43,10 +59,15 @@ void fragment(){
 	float land=data.g/max(.001,data.r);
 	float sun=data.b/max(.001,data.r);
 	float tile=data.a*10./max(.001,data.r);
+	// Small freshwater pools are decoration within meadow cells.
+	float pool=noise2(p*.51)+.12*(detail-.5)+.23*(patchy-.5);
+	if(tile>.75 && tile<1.38 && data.r>.94){
+		land=min(land,.49+(.86-pool)*3.1+smoothstep(.1,.38,abs(tile-1.)));
+	}
 	// The phase follows the ground when panning. Choose a coarser font only
 	// at distant zooms so waves and blades stay legible.
 	float lod=zoom<9.5?1.:(zoom<17.? .62:(zoom<32.? .36:.17));
-	vec2 uv=p*vec2(19.,11.4)*density*lod;
+	vec2 uv=p*vec2(18.5,10.3)*density*lod;
 	uv.x+=.43*sin(floor(uv.y)*11.);
 	vec2 cell=floor(uv);
 	float h=dice(cell);
@@ -54,9 +75,9 @@ void fragment(){
 	vec2 st=fract(uv);
 	float wind=sin(p.x*3.1+t*1.7+p.y*1.7+patchy*3.);
 	vec3 ground=vec3(.024,.068,.088);
-	vec3 ink=vec3(.31,.60,.54);
+	vec3 ink=vec3(.31,.57,.53);
 	float mask=0.;
-	float strength=(.25+.64*h)*(.56+.55*patchy+.24*detail);
+	float strength=(.19+.58*h)*(.52+.54*patchy+.24*detail);
 	if(land<.49){
 		ground=vec3(.029,.049,.097);
 		float wave=sin(cell.y+cell.x*.24+t*1.4);
@@ -70,7 +91,7 @@ void fragment(){
 		vec2 blade=st;
 		blade.y+=.12*(r-.5);
 		blade.x+=(.21*wind+.22*(r-.5))*(1.-blade.y);
-		int mark=r<.26?13:(r<.51?14:(r<.68?15:(r<.89?17:12)));
+		int mark=-1;
 		if(tile>4.65 && tile<5.4){
 			mark=h>.79?1:(r>.49?2:11);
 			ink=vec3(.92,.67,.36);
@@ -84,9 +105,9 @@ void fragment(){
 			ink=vec3(.47,.54,.49);
 			if(h>.73) mark=7;
 		}
-		mask=glyph(blade,mark);
+		mask=mark<0?grass(blade,r):glyph(blade,mark);
 		strength*=.93+.09*wind;
-		if(h>.992 && r>.36){
+		if(h>.990 && r>.36){
 			mask=glyph(st,r>.88?16:(r>.63?8:6));
 			ink=r>.88?vec3(1.,.89,.44):vec3(.85,1.,.98);
 			strength=.89+.23*sin(4.*t+cell.y);

@@ -26,6 +26,14 @@ func run() -> void:
 	await create_timer(.55).timeout
 	await process_frame
 	snapshot("CLOSE")
+	assert(scene.compact)
+	click_button(scene.ui,"[G]  Сетка")
+	assert(scene.map.show_grid)
+	await process_frame
+	scene.toggle_grid()
+	click_button(scene.ui,"[Tab]  Панели")
+	assert(not scene.compact)
+	click_button(scene.ui,"Свернуть")
 	assert(scene.map.pick(scene.map.camera.unproject_position(scene.game.grid.point(first)))==first)
 	click_button(scene.ui,"Основать поселение")
 	click_button(scene.ui,"Хозяйство    B")
