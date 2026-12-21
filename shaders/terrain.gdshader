@@ -3,47 +3,98 @@ render_mode unshaded;
 #include "res://shaders/type.gdshaderinc"
 uniform float density=1.0;
 uniform float motion=1.0;
-varying flat int kind;
-uniform float zoom=15.;
-varying vec3 world;
-varying vec3 norm;
+uniform float zoom=7.6;
+uniform sampler2D biomes : filter_linear, repeat_disable;
+varying vec2 world;
+
 void vertex(){
-	kind=int(INSTANCE_CUSTOM.x*3.+.5);
-	world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
-	norm=MODEL_NORMAL_MATRIX*NORMAL;
+	world=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;
+}
+float dice(vec2 p){
+	vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+	a+=dot(a,a.yzx+33.33);
+	return fract((a.x+a.y)*a.z);
+}
+float noise2(vec2 p){
+	vec2 i=floor(p);
+	vec2 f=smoothstep(vec2(0.),vec2(1.),fract(p));
+	return mix(mix(dice(i),dice(i+vec2(1.,0.)),f.x),
+	           mix(dice(i+vec2(0.,1.)),dice(i+1.),f.x),f.y);
+}
+// Horizontal interpolation is done by the sampler. Adjacent odd-r rows
+// have different origins, so mix them only after the half-cell shift.
+vec4 field(vec2 p){
+	vec2 cr=p/vec2(1.7320508,1.5);
+	vec2 dims=vec2(textureSize(biomes,0));
+	float row=floor(cr.y);
+	float parity=mod(row,2.);
+	vec2 a=vec2(cr.x-.5*parity,row);
+	vec2 b=vec2(cr.x-.5*(1.-parity),row+1.);
+	return mix(texture(biomes,(a+.5)/dims),texture(biomes,(b+.5)/dims),fract(cr.y));
 }
 void fragment(){
-	vec2 p=world.xz;
-	vec2 eye=(VIEW_MATRIX*vec4(world,1.)).xy*vec2(1.,-1.);
 	float t=TIME*motion;
-	vec2 uv=eye*vec2(11.,7.)*density*clamp(16./zoom,.27,1.52);
+	vec2 p=world;
+	float patchy=noise2(p*1.73);
+	float detail=noise2(p*6.3);
+	vec2 drift=vec2(patchy-.5,noise2(p*1.8+17.)-.5)*.51+(detail-.5)*.18;
+	vec4 data=field(p+drift);
+	float seen=smoothstep(.04,.81,data.r);
+	float land=data.g/max(.001,data.r);
+	float sun=data.b/max(.001,data.r);
+	float tile=data.a*10./max(.001,data.r);
+	// The phase follows the ground when panning. Choose a coarser font only
+	// at distant zooms so waves and blades stay legible.
+	float lod=zoom<9.5?1.:(zoom<17.? .62:(zoom<32.? .36:.17));
+	vec2 uv=p*vec2(19.,11.4)*density*lod;
+	uv.x+=.43*sin(floor(uv.y)*11.);
 	vec2 cell=floor(uv);
-	float h=fract(sin(dot(cell,vec2(34.15,61.732)))*4192.3);
-	float wind=sin(p.x*3.+t*1.6+p.y*1.2);
-	float sun=.81+.16*sin(.59*p.x+.32*p.y+t*.15);
-	float side=step(.51,norm.y);
-	vec3 base=COLOR.rgb;
-	int mark=h<.52?0:(h<.75?11:7);
-	float strength=mix(.16,.85,h);
+	float h=dice(cell);
+	float r=dice(cell+21.);
 	vec2 st=fract(uv);
-	if(kind==1){
+	float wind=sin(p.x*3.1+t*1.7+p.y*1.7+patchy*3.);
+	vec3 ground=vec3(.024,.068,.088);
+	vec3 ink=vec3(.31,.60,.54);
+	float mask=0.;
+	float strength=(.25+.64*h)*(.56+.55*patchy+.24*detail);
+	if(land<.49){
+		ground=vec3(.029,.049,.097);
 		float wave=sin(cell.y+cell.x*.24+t*1.4);
-		mark=wave>.21?1:2;
-		strength=.16+.72*smoothstep(.15,.95,wave);
 		st.y+=.10*sin(t+cell.x*.25);
-		base=mix(base,vec3(.09,.77,.94),.25+.24*sin(.91*p.x+.87*p.y+t*.5));
-	}else if(kind==3){
-		mark=h>.985?6:0;
-		strength=h>.985?.55:.15;
-	}else if(base.r>base.g){
-		mark=h>.86?1:(h>.66?2:0);
+		int mark=r>.974?16:(h>.74?1:(r>.27?2:0));
+		mask=glyph(st,mark);
+		strength=(.12+.55*smoothstep(-.12,1.,wave))*(.21+.75*h);
+		ink=mix(vec3(.24,.36,.63),vec3(.41,.84,.83),smoothstep(.20,.49,land));
+		if(land>.43) strength+=.32;
 	}else{
-		if(h>.83) mark=wind>.0?3:4;
-		st.x+=wind*.11*(1.-st.y);
+		vec2 blade=st;
+		blade.y+=.12*(r-.5);
+		blade.x+=(.21*wind+.22*(r-.5))*(1.-blade.y);
+		int mark=r<.26?13:(r<.51?14:(r<.68?15:(r<.89?17:12)));
+		if(tile>4.65 && tile<5.4){
+			mark=h>.79?1:(r>.49?2:11);
+			ink=vec3(.92,.67,.36);
+		}else if(tile>5.6 && tile<7.5){
+			ink=vec3(.56,.78,.85);
+			if(h>.86) mark=8;
+		}else if(tile>8.6){
+			ink=vec3(.32,.68,.71);
+			if(r>.55) mark=1;
+		}else if(tile>2.65 && tile<4.5){
+			ink=vec3(.47,.54,.49);
+			if(h>.73) mark=7;
+		}
+		mask=glyph(blade,mark);
+		strength*=.93+.09*wind;
+		if(h>.992 && r>.36){
+			mask=glyph(st,r>.88?16:(r>.63?8:6));
+			ink=r>.88?vec3(1.,.89,.44):vec3(.85,1.,.98);
+			strength=.89+.23*sin(4.*t+cell.y);
+			ground+=ink*.17*max(0.,1.-length(st-.5)*1.8);
+		}
 	}
-	float ink=glyph(st,mark)*strength;
-	vec3 color=base*(.32+.25*side)*sun + base*ink*.94;
-	if(kind==3) color=vec3(.023,.055,.091)+vec3(.09,.24,.31)*ink;
-	if(!OUTPUT_IS_SRGB) color=pow(max(color,vec3(0.)),vec3(2.2));
-	ALBEDO=color;
+	vec3 col=ground+ink*mask*strength;
+	col=mix(vec3(.023,.046,.078),col,seen*sun);
+	if(!OUTPUT_IS_SRGB) col=pow(max(col,vec3(0.)),vec3(2.2));
+	ALBEDO=col;
 }

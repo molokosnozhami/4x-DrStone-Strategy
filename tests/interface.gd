@@ -65,7 +65,7 @@ func run() -> void:
 	assert(scene.game.s.turn==4)
 	scene.map.camera.size=36
 	scene.map.position_camera()
-	scene.map.camera.size=15
+	scene.map.camera.size=7.6
 	scene.map.position_camera()
 	await process_frame
 	await process_frame
@@ -93,6 +93,10 @@ func snapshot(tag: String) -> void:
 	if DisplayServer.get_name()=="headless": return
 	var picture: Image=root.get_texture().get_image()
 	assert(not picture.is_empty() and picture.get_width()>=800)
+	if tag in ["VIEW","CLOSE"]:
+		picture.resize(1280,800)
+		var jpg := Marshalls.raw_to_base64(picture.save_jpg_to_buffer(.94))
+		for i in range(0,jpg.length(),3200): print(tag," ",jpg.substr(i,3200))
 	if OS.get_environment("ATLAS_CAPTURES")!="":
 		picture.save_png(OS.get_environment("ATLAS_CAPTURES").path_join(tag+".png"))
 
@@ -126,7 +130,7 @@ func test_different_modes(scene: Node) -> void:
 	var test_game=preload("res://scripts/core/session.gd").new()
 	test_game.start(scene.opts)
 	scene.enter(test_game)
-	assert(scene.map.meshes.land.instance_count==19200)
+	assert(scene.map.terrain.get_width()*scene.map.terrain.get_height()==19200)
 	var start:=Time.get_ticks_usec()
 	for i in 20: scene.map.refresh()
 	print("ATLAS 19200 cells · mean refresh (us) ",(Time.get_ticks_usec()-start)/20)

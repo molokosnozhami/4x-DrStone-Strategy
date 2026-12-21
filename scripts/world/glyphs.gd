@@ -22,6 +22,7 @@ const ART := {
 	"cart":["  __  ","=|##|>"," O  O "]
 }
 const PALETTE := ["319bbc","83db94","37b18c","edab6f","afb9ed","efc673","87c9bf","e4efff","35a875","649fac"]
+var choices := {}
 var region := []
 var camera_key := Vector3.ZERO
 var last_focus := Vector3.INF
@@ -113,7 +114,9 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 func screen(i: int) -> Vector2:
-	return world.camera.unproject_position(grid.point(i,session.me.seen.has(i)))
+	var point: Vector3=grid.point(i,false)
+	point.y=0.
+	return world.camera.unproject_position(point)
 
 func location(id: int,i: int) -> Vector2:
 	if actor_tracks.has(id):

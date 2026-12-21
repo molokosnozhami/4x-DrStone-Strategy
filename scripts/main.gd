@@ -146,7 +146,9 @@ func apply_look() -> void:
 		map.glyphs.action=""
 		map.glyphs.actor_tracks.clear()
 	globe.material.set_shader_parameter("motion",float(prefs.motion))
-	if playing: map.refresh()
+	if playing:
+		map.position_camera()
+		map.refresh()
 
 func change_look(value: int, key: String) -> void:
 	prefs[key]=value
@@ -200,7 +202,9 @@ func settings() -> void:
 		map.trees=bool(i)
 		config.set_value("video","trees",map.trees)
 		config.save("user://settings.cfg")
-		if playing: map.refresh())
+		if playing:
+		map.position_camera()
+		map.refresh())
 	button(page,"Переключить полный экран",func():
 		var full := DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN))
