@@ -1,20 +1,7 @@
 extends Node2D
 
-# Sprites share one canvas and one font atlas. Rows are on a fixed pitch grid.
+var shop:=preload("res://scripts/world/printshop.gd").new()
 const ART := {
-	"pine":["   ^   ","  /#\\  "," /%#%\\ ","//@@#\\\\","  ||   "],
-	"palm":["__\\|/__"," /^|^\\ ","   /   ","  //   "],
-	"peak":["    /\\    ","   /^^\\   ","  /%  #\\  "," /#  /@@\\ ","/##_/@@@@\\"],
-	"hill":["  .-^.  ","./::#%\\_"],
-	"cave":["   ___   "," ./###\\. ","/#/   \\#\\"],
-	"statue":[" .-. "," (:) "," /#\\ "," |%| ","_/_\\_"],
-	"ruin":[" _    _","|:|_/|:","|:#| |.","| %|_#|"],
-	"city":["    |>> ","  __|_  "," /%##%\\ ","/______\\"," |+[]+| ","_|_|/_|_"],
-	"mill":[" i i  "," | |/|","|[]+||","|#@$||"],
-	"camp":["  >X<  "," /| |\\ ","/X| |X\\","|#|_|#|"],
-	"scout":[" _/^_ "," (o)  "," /#|> "," [@]  "," / \\  "],
-	"warrior":["  ^ |"," [V]|","{}#-+"," /%\\|"," / \\ "],
-	"ship":["   |>   ","  /|\\   "," /%|#\\  ","\\===== /"," ~~~~~~ "],
 	"worker":[" ___ "," (:) "," /H/="," / \\ "],
 	"builder":[" _^_ T"," (:) |"," /##-+"," / \\  "],
 	"scientist":[" .^.  "," (8) !"," /Y\\/#"," | |  "],
@@ -49,6 +36,7 @@ var actor_tracks := {}
 var last_units := {}
 
 func bind(atlas: Node3D) -> void:
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	world = atlas
 	grid = atlas.grid
 	session = atlas.game
@@ -152,20 +140,70 @@ func letters(rows: Array, base: Vector2, height: float, tint: Color, sway := 0.,
 			draw_char_outline(font,at,ch,size_px,3,Color(.01,.05,.09,.78*tint.a))
 			draw_char(font,at,ch,size_px,col)
 
-func actor(at: Vector2, role: String, tint: Color, state: String, badge := "") -> void:
-	var scale_px := clampf(pitch*.94,29,116)
-	var pose := at+Vector2(0,-2.0+sin(clock*3)*1.4)
-	var hit := sin(clampf(clock-action_time,0.,1.)*PI)
-	if state in ["walk","run","retreat"]: pose.y -= absf(sin(clock*13))*5
-	if state=="attack": pose.x += hit*scale_px*.33
-	if state=="hurt": pose.x -= hit*8; tint=tint.lerp(Color.RED,hit)
-	if state=="guard": letters(["[ ]"],pose,scale_px*.35,Color.CYAN)
-	if state=="win": pose.y -= hit*15
-	draw_circle(at,scale_px*.28,Color(.025,.055,.11,.73))
-	draw_arc(at,scale_px*.31,0,TAU,24,tint,2.)
-	var rows: Array = ART.get(role,ART.scout).duplicate()
-	if badge!="": rows[0]=badge
-	letters(rows,pose,scale_px,tint,1.5*sin(clock*2),1.,state)
+func stamp(key: String, foot: Vector2, height: float, variant:=0, tint:=Color.WHITE, step:=0, sway:=0., amount:=1.) -> void:
+	var tex:=shop.stamp(key,variant,step)
+	var size:=tex.get_size()*(height/tex.get_height())
+	var dst:=Rect2(Vector2(-size.x*.5,-size.y*amount),Vector2(size.x,size.y*amount))
+	var sub:=Rect2(0.,tex.get_height()*(1.-amount),tex.get_width(),tex.get_height()*amount)
+	draw_set_transform(foot,sway)
+	draw_texture_rect_region(tex,dst,sub,tint)
+	draw_set_transform(Vector2.ZERO)
+
+func shadow(at: Vector2, radius: float) -> void:
+	draw_set_transform(at,0.,Vector2(1.,.32))
+	for i in 3:
+		draw_circle(Vector2.ZERO,radius*(1.2-.17*i),Color(.008,.023,.052,.42))
+	draw_set_transform(Vector2.ZERO)
+
+func actor(at: Vector2, role: String, tint: Color, state: String, badge := "", player:=false) -> void:
+	var height:=clampf(pitch*(1.07 if player else .76),28,199)
+	var pose:=at-Vector2(0,1.8+sin(clock*3)*1.5)
+	var phase:=clampf(clock-action_time,0.,1.)
+	var hit:=sin(phase*PI)
+	var step:=0
+	var light:=Color.WHITE if player else tint.lightened(.39)
+	if state in ["walk","run","retreat"]:
+		step=1 if sin(clock*14.)>0. else -1
+		pose.y-=absf(sin(clock*14.))*height*.055
+	if state=="attack": pose.x+=hit*height*.34
+	if state=="hurt": pose.x-=hit*10; light=light.lerp(Color.RED,hit)
+	if state=="win": pose.y-=hit*16
+	if state in ["revive","stone"]:
+		light=light.lerp(Color("738394"),phase if state=="stone" else 1.-phase)
+		for n in 10:
+			var arc:=Vector2(cos(n*2.4)*.43,-phase+sin(n*2.4)*.3)
+			letters(["+" if state=="revive" else "#"],at+arc*height,11,tint)
+	shadow(at,height*.39)
+	stamp(role,pose,height,0 if player else 1,light,step,hit*.24 if state=="attack" else 0.)
+	if state=="guard": draw_arc(at+Vector2.UP*height*.45,height*.57,-2.62,-.51,30,Color("65ffe9"),2.)
+	if badge!="": letters([badge],pose+Vector2.UP*(height+5),14,Color("ffcd68"))
+	elif not player: draw_line(at+Vector2(-10,1),at+Vector2(10,1),tint,2.)
+
+func hexagon(i: int, color: Color) -> void:
+	var corners:=PackedVector2Array()
+	var center: Vector3=grid.point(i,false)
+	center.y=0.
+	for k in 7:
+		var angle:=PI*k/3.
+		corners.append(world.camera.unproject_position(center+Vector3(sin(angle),0.,cos(angle))))
+	draw_polyline(corners,color,1.4,true)
+
+func directions() -> void:
+	var target: int=world.active
+	if world.show_grid:
+		for i in region:
+			if session.me.seen.has(i):
+				hexagon(i,Color(.42,.85,.82,.16))
+		for i in choices:
+			draw_circle(screen(i),3.,Color("b8f5e8"))
+	if target<0 or target==session.me.pos: return
+	hexagon(target,Color("ffcd74bb"))
+	if choices.has(target):
+		var prev:=screen(session.me.pos)
+		for i in choices[target].route:
+			var next:=screen(i)
+			draw_dashed_line(prev,next,Color("ffce7ad0"),2.,7.)
+			prev=next
 
 func _draw() -> void:
 	if not world or not world.visible or not session: return
@@ -200,7 +238,8 @@ func _draw() -> void:
 		var tint := Color(PALETTE[tile])
 		if not me.visible.has(i): tint=tint.lerp(Color("44586d"),.55)
 		var code: String = me.seen[i]
-		var wind := sin(clock*1.5+i)*pitch*.05
+		var wind := sin(clock*1.5+i)*.033
+		var light:=Color.WHITE if me.visible.has(i) else Color(.53,.57,.64)
 		if river.has(i) and me.seen.has(river[i]):
 			var dest := screen(river[i])
 			draw_line(at,dest,Color("196782"),maxf(2,pitch*.14))
@@ -214,16 +253,22 @@ func _draw() -> void:
 					draw_dashed_line(at,screen(j),Color("ffc785"),3.,6.)
 					if not far and quality>0 and i%3==0:
 						letters(ART.cart,at.lerp(screen(j),fmod(clock*.35,1.)),20,Color("ffd378"))
-		if not far and code=="":
+		if not far and code=="" and amount>.02:
 			if tile in [2,8] and world.trees:
 				for n in (3 if quality>0 else 1):
-					var delta := Vector2((n-1)*.41,.2+.22*(n%2))*pitch
-					letters(ART.pine if tile==2 else ART.palm,at+delta,pitch*(.68+.17*(n%2)),tint,wind,amount)
+					var seedling:=i*17+n*47
+					var delta:=Vector2(.43*sin(seedling*4.8),.04+.23*n+.16*cos(seedling)) * pitch
+					var height:=pitch*(1.26+.27*sin(seedling*.65))
+					shadow(at+delta,height*.29)
+					stamp("pine" if tile==2 else "palm",at+delta,height,seedling%5,light,0,wind,amount)
 			elif tile in [3,4]:
-				letters(ART.peak if tile==4 else ART.hill,at+Vector2.DOWN*pitch*.25,pitch*(1.12 if tile==4 else .48),tint,0.,amount)
-			elif pitch>73 and tile!=0:
-				letters(["  .  "," '\\/' "],at+Vector2.LEFT*.31*pitch,pitch*.22,tint,wind)
-		if pitch>70 and quality>0 and code=="":
+				shadow(at+Vector2.DOWN*pitch*.35,pitch*.58)
+				stamp("peak" if tile==4 else "hill",at+Vector2.DOWN*pitch*.35,pitch*(1.44 if tile==4 else .77),i%4,light,0,0.,amount)
+			elif tile not in [0,5,7] and world.trees and quality>0:
+				for n in (1+i%3):
+					var delta:=Vector2(sin(29.*i+n*7.)*.59,cos(i*13.+n*9.)*.58)*pitch
+					stamp("bush",at+delta,pitch*(.27+.11*sin(n*14.+i)),(i+n)%5,light,0,wind*2.)
+		if world.show_grid and pitch>70 and quality>0 and code=="":
 			var resource: String=session.eco.rules.gather[tile]
 			var icon: String={"food":"vYv","stone":"<o>","wood":"|||","sand":":::","":"~"}.get(resource,"")
 			letters([icon],at+Vector2(-.37,.47)*pitch,10,tint.lightened(.36))
@@ -232,10 +277,10 @@ func _draw() -> void:
 			var id := int(code.right(1))
 			var city_color := Color(session.eco.civs[id].color).lightened(.36)
 			var build := clampf((clock-fresh.get(i,-10.))/.6,.15,1.) if speed>0 else 1.
-			letters(ART.city,at+Vector2(-.18,.19)*pitch,clampf(pitch,33,125),city_color,0.,build)
+			stamp("city",at+Vector2(-.28,.09)*pitch,clampf(pitch*.86,27,165),id,city_color.lightened(.48),0,0.,build)
 			if not far and id==me.id and me.built:
 				var side := at+Vector2(.44,.15)*pitch
-				letters(ART.mill,side,pitch*.65,city_color,0.,build)
+				stamp("mill",side,pitch*.65,id,city_color,0,0.,build)
 				for k in 4:
 					var f := fmod(clock*.6+.25*k,1.)
 					letters(["*" if f<.3 else ":"],side+Vector2(sin(f*6.)*.11,-.66-.51*f)*pitch,10,Color(.95,.94,.75,1.-f))
@@ -243,9 +288,11 @@ func _draw() -> void:
 					var jobs := ["builder" if me.queue else "worker","scientist" if "lab" in me.built else "engineer","cart"]
 					letters(ART[jobs[int(clock*.25+i)%3]],at+Vector2(sin(clock)*.53,.47)*pitch,pitch*.36,Color("ffb25f"),1.,1.,"walk")
 		elif code=="camp":
-			letters(ART.camp,at,pitch*(1.3 if i==session.s.island else .95),Color("ff6a61"))
+			stamp("camp",at,pitch*(1.3 if i==session.s.island else .95))
 			if i==session.s.island: letters(["<< I >>"],at+Vector2.UP*pitch,15,Color("ffd276"))
-		elif not far and ART.has(code): letters(ART[code],at+Vector2.DOWN*.2*pitch,pitch*.65,Color("c5cede"),0.,amount)
+		elif not far and code in ["ruin","cave","statue"]:
+			stamp(code,at+Vector2.DOWN*.34*pitch,pitch*.86,i%3,light,0,0.,amount)
+	directions()
 	for h in session.s.heroes:
 		if h.captor<0 and h.owner<0 and h.wake<=now and me.visible.has(h.pos):
 			var badge: String = ["-O-O-","[^^]"," \\V/ "," <^> "," .oO. "," _/~ ","[=.=]","/^^^\\"," >o< "," =v= "," /|> ","[+^+]","(###)"][h.id%13]
@@ -253,7 +300,7 @@ func _draw() -> void:
 	for c in session.s.nations:
 		if c.defeated: continue
 		for u in c.get("units",[]):
-			if me.visible.has(u.pos): actor(location(200+u.uid,u.pos),u.role,Color(session.eco.civs[c.id].color).lightened(.25),"")
+			if me.visible.has(u.pos): actor(location(200+u.uid,u.pos)+Vector2(-.45,.49)*pitch,u.role,Color(session.eco.civs[c.id].color).lightened(.25),"")
 		if not me.visible.has(c.pos): continue
 		var pos := location(c.id,c.pos)
 		var state := action if c.id==me.id else ""
@@ -265,9 +312,10 @@ func _draw() -> void:
 			pos=screen(route[k]).lerp(screen(route[k+1]),progress-k)
 			state="run" if route.size()>3 else "walk"
 		var role: String = "ship" if grid.tiles[c.pos]==0 else c.get("role","scout")
-		actor(pos+Vector2(.26,.39)*pitch,role,Color(session.eco.civs[c.id].color).lightened(.38),state)
+		var feet:=Vector2(.32 if c.pos in c.cities else 0.,.54)*pitch
+		actor(pos+feet,role,Color(session.eco.civs[c.id].color).lightened(.38),state,"",c.id==me.id)
 	if quality>0 and speed>0:
-		if quality>0:
+		if quality>1:
 			for k in 3:
 				var pos:=Vector2(fposmod(clock*12.+k*527.,bounds.size.x)-85.,80.+k*240.+sin(clock*.22)*14.)
 				for layer in 3:
