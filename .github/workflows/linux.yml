@@ -10,13 +10,13 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Install Godot 4.5.1
+      - name: Install Godot 4.6.1
         run: |
           cd "$RUNNER_TEMP"
-          url=https://github.com/godotengine/godot/releases/download/4.5.1-stable
-          curl -fsSL --retry 3 "$url/Godot_v4.5.1-stable_linux.x86_64.zip" -o godot.zip
+          url=https://github.com/godotengine/godot/releases/download/4.6.1-stable
+          curl -fsSL --retry 3 "$url/Godot_v4.6.1-stable_linux.x86_64.zip" -o godot.zip
           unzip -q godot.zip
-          mv Godot_v4.5.1-stable_linux.x86_64 godot
+          mv Godot_v4.6.1-stable_linux.x86_64 godot
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
           ./godot --version
       - name: Simulate and test UI
@@ -25,21 +25,21 @@ jobs:
       - name: Build native Linux executable
         if: hashFiles('scenes/atlas.tscn') != ''
         run: |
-          url=https://github.com/godotengine/godot/releases/download/4.5.1-stable
-          curl -fsSL --retry 3 "$url/Godot_v4.5.1-stable_export_templates.tpz" -o "$RUNNER_TEMP/templates.zip"
-          dest="$HOME/.local/share/godot/export_templates/4.5.1.stable"
+          url=https://github.com/godotengine/godot/releases/download/4.6.1-stable
+          curl -fsSL --retry 3 "$url/Godot_v4.6.1-stable_export_templates.tpz" -o "$RUNNER_TEMP/templates.zip"
+          dest="$HOME/.local/share/godot/export_templates/4.6.1.stable"
           mkdir -p "$dest" build
           unzip -jo "$RUNNER_TEMP/templates.zip" templates/linux_release.x86_64 -d "$dest"
           godot --headless --export-release Linux
           set -o pipefail
-          timeout 30 build/StoneAtlas.x86_64 --headless --quit-after 5 -- --check-campaign 2>&1 | tee "$RUNNER_TEMP/native.log"
+          timeout 30 build/StoneAtlas.x86_64 --headless -- --check-campaign 2>&1 | tee "$RUNNER_TEMP/native.log"
           grep -q ATLAS_LINUX_OK "$RUNNER_TEMP/native.log"
           if grep -q 'ERROR:' "$RUNNER_TEMP/native.log"; then exit 1; fi
       - name: Smoke test offline in Arch Linux
         run: |
           set -o pipefail
           docker pull archlinux:base
-          timeout 45 docker run --rm --network none --user 1000:1000 -e HOME=/tmp -v "$PWD/build:/game:ro" archlinux:base /game/StoneAtlas.x86_64 --headless --quit-after 5 -- --check-campaign 2>&1 | tee "$RUNNER_TEMP/arch.log"
+          timeout 45 docker run --rm --network none --user 1000:1000 -e HOME=/tmp -v "$PWD/build:/game:ro" archlinux:base /game/StoneAtlas.x86_64 --headless -- --check-campaign 2>&1 | tee "$RUNNER_TEMP/arch.log"
           grep -q ATLAS_LINUX_OK "$RUNNER_TEMP/arch.log"
           if grep -q 'ERROR:' "$RUNNER_TEMP/arch.log"; then exit 1; fi
           tar -czf StoneAtlas-linux.tar.gz -C build StoneAtlas.x86_64
@@ -48,3 +48,12 @@ jobs:
         with:
           name: StoneAtlas-linux
           path: StoneAtlas-linux.tar.gz
+      - name: Arch Linux desktop backends
+        run: |
+          docker build -t atlas-test - <<'DOCKER'
+          FROM archlinux:base
+          RUN pacman -Syu --noconfirm --needed libcap sway weston wayland-utils xorg-server-xvfb xorg-xauth mesa libdecor libglvnd libxcursor libxinerama libxrandr libxi libxkbcommon fontconfig ttf-dejavu
+          RUN useradd -m -u 1000 tester && if getcap /usr/bin/sway | grep -q cap_; then setcap -r /usr/bin/sway; fi
+          USER 1000:1000
+          DOCKER
+          docker run --rm --network none -v "$PWD/build:/game:ro" -v "$PWD/tests:/checks:ro" atlas-test bash /checks/desktop.sh

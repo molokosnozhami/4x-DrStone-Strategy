@@ -27,6 +27,8 @@ func _init() -> void:
 	test_economy(grid)
 	test_session()
 	test_winning_campaign()
+	test_strategy()
+	test_upgrade()
 	print("ATLAS_SIM_OK")
 	quit()
 
@@ -68,6 +70,7 @@ func test_session() -> void:
 		var clone = saves.restore(99)
 		assert(clone.s==game.s and clone.grid.snapshot()==game.grid.snapshot() and clone.rng.state==game.rng.state)
 		for n in 150:
+			game.shield(false)
 			game.resolve(false)
 			game.next_turn()
 			if n<5:
@@ -104,8 +107,101 @@ func test_winning_campaign() -> void:
 			if c.queue.is_empty() and game.eco.order(c,k,false): break
 		for k in game.eco.tech:
 			if game.eco.order(c,k,true): break
-		if c.revived<2: game.eco.revive(c,"Учёный")
+		for workshop in ["kiln","mill","array"]:
+			if workshop in c.built and workshop not in c.staff: game.eco.logistics.assign(c,workshop)
+		if c.revived<4: game.eco.revive(c,"Учёный")
+		if turn==0:
+			for h in game.s.heroes:
+				if game.paths(c).has(h.pos) and h.wake==1:
+					game.move(c,h.pos)
+					game.recruit(c,h,true)
+					break
+		if turn<6:
+			for i in game.paths(c):
+				if game.grid.sites.get(i)=="statue":
+					game.move(c,i)
+					break
 		game.ability(c)
 		game.next_turn()
 	print("ATLAS victory test · ",game.s.turn," · ",game.s.end)
 	assert(game.s.end.begins_with("Победа") and "moon" in c.known)
+
+func test_strategy() -> void:
+	const Session=preload("res://scripts/core/session.gd")
+	var g:=Session.new()
+	var options: Dictionary=Session.DEFAULTS.duplicate()
+	options.people=3
+	g.start(options)
+	var c:=g.me
+	var b: Dictionary=g.s.nations[1]
+	var rules:=g.strategy
+	assert(g.found(c) and g.found(b))
+	assert(g.s.heroes.size()==13 and g.s.forts.has(g.s.island))
+	assert(rules.train(g,c,"warrior"))
+	assert(rules.swap(c,3) and c.role=="warrior")
+	assert(rules.accord(g,c,1,"Караван"))
+	assert(rules.accord(g,c,1,"Война") and not g.trade(1))
+	b.pos=g.grid.near(c.pos)[0]
+	b.hp=1
+	c.mp=4
+	g.contacts.join(g,b,g.s.heroes[0])
+	assert(rules.duel(g,c,b.pos))
+	assert(b.defeated and g.s.prison.size()==1)
+	rules.release(g,0,1)
+	assert(g.s.prison.is_empty())
+	var dest: int=g.grid.near(c.cities[0])[3]
+	c.cities.append(dest)
+	g.eco.change(c,{"stone":30,"wood":30})
+	g.eco.tick(c,g.grid)
+	assert(c.stores[dest].food>0)
+	assert(g.eco.logistics.link(c,dest,g.grid,g.eco))
+	assert(c.links.size()==1)
+	c.stock.wood=0
+	c.stock.plank=5
+	c.alternate=true
+	assert(g.eco.order(c,"fire",true) and c.stock.plank==3)
+	for goal in [4,5,6]:
+		g.s.finished=false
+		g.s.end=""
+		g.s.options.victory=goal
+		for rival in g.s.nations.slice(1):
+			rival.defeated=goal==5
+			rules.tie(g,c.id,rival.id).pact="Союз"
+		c.links[99]=[]
+		c.known=["radio"]
+		c.built=["array"]
+		c.stock.chip=30
+		c.stock.parts=30
+		rules.objectives(g,c)
+		assert(g.s.end.begins_with("Победа"))
+	print("ATLAS_STRATEGY_OK")
+
+func test_upgrade() -> void:
+	const Session=preload("res://scripts/core/session.gd")
+	var s:=Session.new()
+	var options: Dictionary=Session.DEFAULTS.duplicate()
+	s.start(options)
+	s.found(s.me)
+	s.s.options.erase("learn")
+	s.s.forts.erase(s.s.island)
+	for key in ["island","next_uid","prison","medusa","ties","feedback"]: s.s.erase(key)
+	for c in s.s.nations:
+		for key in ["role","uid","units","roads","links","stores","guard","alternate","staff","strategy","goal","replan","contacts","capitals","peace_turn","statues"]:
+			c.erase(key)
+	for h in s.s.heroes:
+		for key in ["history","friends","captor"]: h.erase(key)
+	var world:=s.grid.snapshot()
+	world.erase("rivers")
+	var saves:=preload("res://scripts/core/saves.gd").new()
+	var path:=saves.path(98)
+	var file:=FileAccess.open(path,FileAccess.WRITE)
+	file.store_var({"version":1,"seed":3700,"turn":1,"name":"Atlas","time":"legacy"})
+	file.store_var({"world":world,"session":s.s,"state":s.rng.state})
+	file.close()
+	var imported=saves.restore(98)
+	assert(imported.me.pos==s.me.pos and imported.s.island==-1 and imported.me.stock==s.me.stock)
+	imported.next_turn()
+	assert(imported.s.turn==2 and saves.save(imported,98))
+	assert(saves.restore(98).s==imported.s)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	print("ATLAS_SAVE_UPGRADE_OK")

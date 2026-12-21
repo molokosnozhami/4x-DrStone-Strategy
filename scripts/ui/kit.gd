@@ -1,10 +1,12 @@
 extends CanvasLayer
 
-const INK := Color("153f3d")
-const GREEN := Color("116855")
-const PAPER := Color("fff5d8")
-const OCHRE := Color("a05623")
-const BLUE := Color("27516c")
+const INK := Color("ecf7ff")
+const GREEN := Color("65f1c4")
+const PAPER := Color("0c1a2c")
+const OCHRE := Color("ffc777")
+const BLUE := Color("95dafa")
+var prefs := {"blur":2,"alpha":1,"motion":1,"density":1,"quality":1,"lite":0,"style":0,"audio":1}
+var previous_stats := {}
 var ui := Control.new()
 var modal: Control
 var page: VBoxContainer
@@ -33,7 +35,7 @@ func panel_style(bg: Color, edge: Color, margin := 12) -> StyleBoxFlat:
 	style.bg_color = bg
 	style.border_color = edge
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(5)
+	style.set_corner_radius_all(12)
 	style.set_content_margin_all(margin)
 	style.content_margin_top = margin*.65
 	style.content_margin_bottom = margin*.65
@@ -44,7 +46,17 @@ func panel_style(bg: Color, edge: Color, margin := 12) -> StyleBoxFlat:
 func panel(parent: Control, bg := PAPER, margin := 14) -> PanelContainer:
 	var node := PanelContainer.new()
 	parent.add_child(node)
-	node.add_theme_stylebox_override("panel",panel_style(bg,Color("957e51"),margin))
+	if prefs.lite or not parent in [ui,modal]:
+		node.add_theme_stylebox_override("panel",panel_style(bg,Color("335569"),margin))
+	else:
+		var style := panel_style(Color.TRANSPARENT,Color.TRANSPARENT,margin)
+		style.shadow_color=Color(0,0,0,.43)
+		style.shadow_size=11
+		style.set_corner_radius_all(21)
+		node.add_theme_stylebox_override("panel",style)
+		var glass := preload("res://scripts/ui/glass.gd").new()
+		node.add_child(glass)
+		glass.setup(node,bg,prefs)
 	return node
 
 func anchor(n: Control, x: float,y: float, left: int,top: int,right: int,bottom: int) -> void:
@@ -92,15 +104,18 @@ func button(parent: Control, title: String, action: Callable, strong := false, h
 	n.focus_mode = Control.FOCUS_NONE
 	n.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if enabled else Control.CURSOR_ARROW
 	n.add_theme_font_size_override("font_size",roundi(17*scale_ui))
-	n.add_theme_stylebox_override("normal",panel_style(GREEN if strong else Color("f5e8c7"),GREEN if strong else Color("b4a47f"),11))
+	n.add_theme_stylebox_override("normal",panel_style(GREEN if strong else Color("1d394ae6"),GREEN if strong else Color("3c6176"),11))
 	n.add_theme_stylebox_override("hover",panel_style(BLUE,INK,11))
-	n.add_theme_stylebox_override("pressed",panel_style(INK,INK,11))
-	n.add_theme_stylebox_override("disabled",panel_style(Color("e5ddc8"),Color("b9b29d"),11))
+	n.add_theme_stylebox_override("pressed",panel_style(Color("c9f8ff"),INK,11))
+	n.add_theme_stylebox_override("disabled",panel_style(Color("182937"),Color("294253"),11))
 	n.add_theme_color_override("font_color",PAPER if strong else INK)
-	n.add_theme_color_override("font_disabled_color",Color("736e61"))
+	n.add_theme_color_override("font_disabled_color",Color("8099ae"))
 	n.add_theme_color_override("font_hover_color",PAPER)
 	n.add_theme_color_override("font_pressed_color",PAPER)
 	if action.is_valid(): n.pressed.connect(action)
+	if enabled and prefs.motion and not prefs.lite:
+		n.mouse_entered.connect(hover.bind(n,1.025))
+		n.mouse_exited.connect(hover.bind(n,1.))
 	return n
 
 func choice(parent: Control, title: String, values: Array, selected: int, updated: Callable) -> OptionButton:
@@ -109,6 +124,8 @@ func choice(parent: Control, title: String, values: Array, selected: int, update
 	var opt := OptionButton.new()
 	line.add_child(opt)
 	opt.custom_minimum_size.x = 275
+	for key in ["normal","hover","focus","pressed"]:
+		opt.add_theme_stylebox_override(key,panel_style(Color("163349") if key=="normal" else Color("235367"),Color("305970"),7))
 	for v in values: opt.add_item(v)
 	opt.select(selected)
 	opt.item_selected.connect(updated)
@@ -132,6 +149,10 @@ func dialog(title: String, close: Callable, w := 820, h := 724) -> void:
 	ui.add_child(modal)
 	modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var frame := panel(modal,PAPER,25)
+	if prefs.motion:
+		frame.pivot_offset=Vector2(w,h)*.5
+		frame.scale=Vector2.ONE*.967
+		frame.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(frame,"scale",Vector2.ONE,.19)
 	anchor(frame,.5,.5,-w/2,-h/2,w/2,h/2)
 	var body := col(frame,14)
 	var line := row(body)
@@ -139,3 +160,39 @@ func dialog(title: String, close: Callable, w := 820, h := 724) -> void:
 	if close.is_valid(): button(line,"Закрыть   ×",close)
 	body.add_child(HSeparator.new())
 	page = scroll(body)
+
+
+func hover(n: Button, target: float) -> void:
+	n.pivot_offset=n.size*.5
+	n.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).tween_property(n,"scale",Vector2.ONE*target,.115)
+
+func portrait(parent: Control, id: int, height: int, mood := 0) -> Control:
+	var face := preload("res://scripts/ui/portrait.gd").new()
+	parent.add_child(face)
+	face.init(id,height,prefs.motion>0 and not prefs.lite,mood)
+	return face
+
+func meter(parent: Control, value: float, maximum: float, tint: Color) -> void:
+	var bar := ProgressBar.new()
+	parent.add_child(bar)
+	bar.custom_minimum_size.y=5
+	bar.show_percentage=false
+	bar.add_theme_stylebox_override("background",panel_style(Color("274052"),Color.TRANSPARENT,0))
+	bar.add_theme_stylebox_override("fill",panel_style(tint,tint,0))
+	bar.max_value=maxf(maximum,1.)
+	bar.value=value
+	if prefs.motion:
+		bar.value=value*.68
+		bar.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).tween_property(bar,"value",value,.32)
+
+func stat_tile(parent: Control, title: String, amount: float, suffix: String, tint: Color) -> void:
+	var tile := panel(parent,Color("142b40"),10)
+	grow(tile)
+	var stack := col(tile,0)
+	label(stack,title,13,tint)
+	var count := label(stack,"",19)
+	var old: float=previous_stats.get(title,amount)
+	previous_stats[title]=amount
+	var show_number := func(v: float): count.text=("%.1f"%v if title in ["НАУКА","ТРУД"] else str(roundi(v)))+suffix
+	show_number.call(amount)
+	if old!=amount and prefs.motion: count.create_tween().tween_method(show_number,old,amount,.26)

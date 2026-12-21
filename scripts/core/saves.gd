@@ -1,6 +1,6 @@
 extends RefCounted
 
-const VERSION := 1
+const VERSION := 2
 const SLOTS := ["Авто","Быстрое","Запись I","Запись II","Запись III"]
 
 func path(slot: int) -> String:
@@ -24,7 +24,7 @@ func preview(slot: int) -> Dictionary:
 	var stream := FileAccess.open(path(slot),FileAccess.READ)
 	if not stream: return {}
 	var meta = stream.get_var(false)
-	if meta is Dictionary and meta.get("version")==VERSION and meta.has_all(["turn","name","time","seed"]): return meta
+	if meta is Dictionary and meta.get("version") in [1,VERSION] and meta.has_all(["turn","name","time","seed"]): return meta
 	return {}
 
 func restore(slot: int) -> RefCounted:
@@ -37,6 +37,7 @@ func restore(slot: int) -> RefCounted:
 	game.grid.restore(data.world)
 	game.s = data.session
 	game.me = game.s.nations[game.s.options.player]
+	game.strategy.initialize(game,true)
 	game.eco.speed = [0.65,1.0,1.5][game.s.options.speed]
 	game.rng.seed = game.s.options.seed
 	game.rng.state = data.state

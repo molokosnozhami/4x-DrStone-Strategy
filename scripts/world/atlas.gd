@@ -15,11 +15,24 @@ var trees := true
 var active := -1
 var dragging := false
 var previous_lod := false
+var ascii := true
+var density := 1.
+var last_visible := {}
+var surface := MeshInstance3D.new()
+var field := ShaderMaterial.new()
+var terrain: Image
+var sampler: ImageTexture
+var show_grid := false
+var glyphs := preload("res://scripts/world/glyphs.gd").new()
+const Typography = preload("res://shaders/terrain.gdshader")
 
 func _ready() -> void:
 	add_child(camera)
+	add_child(surface)
+	field.shader=Typography
+	surface.material_override=field
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 15
+	camera.size = 7.6
 	camera.far = 600
 	camera.current = true
 	var env := Environment.new()
@@ -66,6 +79,8 @@ func _ready() -> void:
 func attach(session: RefCounted) -> void:
 	game = session
 	grid = game.grid
+	terrain=null
+	glyphs.bind(self)
 	active = game.me.pos
 	center(active)
 	refresh()
@@ -78,8 +93,11 @@ func center(i: int) -> void:
 func position_camera() -> void:
 	focus.x = clampf(focus.x,0,grid.width*sqrt(3.0))
 	focus.z = clampf(focus.z,0,grid.height*1.5)
-	camera.position = focus + Vector3(0,85,66).rotated(Vector3.UP,yaw)
+	camera.position = focus + Vector3(0,85,30 if ascii else 66).rotated(Vector3.UP,yaw)
 	camera.look_at(focus)
+	if ascii:
+		field.set_shader_parameter("zoom",camera.size)
+		glyphs.queue_redraw()
 	if previous_lod != (camera.size>30): refresh()
 
 func _process(delta: float) -> void:
@@ -99,7 +117,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not event.pressed: return
 		match event.button_index:
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
-				camera.size = clampf(camera.size*(0.89 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1.12),6,70)
+				camera.size = clampf(camera.size*(0.89 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1.12),4.5,70)
 				position_camera()
 			MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT:
 				var i := pick(event.position)
@@ -108,7 +126,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE):
 			dragging = false
 			return
-		var v := Vector3(event.relative.x,0,event.relative.y*1.27)
+		var v := Vector3(event.relative.x,0,event.relative.y*(1.06 if ascii else 1.27))
 		focus -= v.rotated(Vector3.UP,yaw)*camera.size/get_viewport().get_visible_rect().size.y
 		position_camera()
 
@@ -122,6 +140,7 @@ func pick(screen: Vector2) -> int:
 	var closest := INF
 	for i in grid.disk(guess,2):
 		var mid: Vector3 = grid.point(i,game.me.seen.has(i))
+		if ascii: mid.y=0.
 		var t := (mid.y-origin.y)/ray.y
 		var delta := (origin + ray*t - mid).abs()
 		if t<closest and delta.x<=0.867 and delta.z+delta.x/sqrt(3.0)<=1.004:
@@ -145,6 +164,10 @@ func flush(keys: Array) -> void:
 
 func markers(i: int) -> void:
 	active = i
+	if ascii:
+		glyphs.choices = game.paths(game.me)
+		glyphs.queue_redraw()
+		return
 	if active>=0:
 		piece("ring",grid.point(active,game.me.seen.has(active))+Vector3.UP*.08,Vector3.ONE,Color("ffbf43"))
 	var paths: Dictionary = game.paths(game.me)
@@ -157,13 +180,22 @@ func markers(i: int) -> void:
 
 func refresh() -> void:
 	previous_lod = camera.size>30
+	surface.visible=ascii
+	glyphs.visible = ascii and visible
+	camera.environment.background_color = Color("07101a") if ascii else Color("dfd6b7")
+	glyphs.sync()
 	var me: Dictionary = game.me
+	if ascii:
+		refresh_type(me)
+		markers(active)
+		return
+	terrain=null
 	for i in grid.tiles.size():
 		var known: bool = me.seen.has(i)
 		var p: Vector3 = grid.point(i,known)
 		var tile: int = grid.tiles[i]
 		var tint := Color(Grid.COLORS[tile]) if known else Color("e3d8b7")
-		if known and not me.visible.has(i): tint = tint.lerp(Color("989786"),.55)
+		if known and not me.visible.has(i): tint = tint.lerp(Color("475c65") if ascii else Color("989786"),.55)
 		var kind := ("sea" if tile==0 else "land") if known else "paper"
 		var depth := p.y+.42
 		piece(kind,p-Vector3.UP*depth*.5,Vector3(.992,depth,.992),tint)
@@ -202,7 +234,13 @@ func refresh() -> void:
 			piece("trunk",p+Vector3(-.32,.65,0),Vector3(.035,1.3,.035),Color("4b372a"))
 			piece("house",p+Vector3(-.05,1.22,0),Vector3(.57,.33,.06),roof)
 	for c in game.s.nations:
-		if c.defeated or not me.visible.has(c.pos): continue
+		if c.defeated: continue
+		for u in c.units:
+			if not me.visible.has(u.pos): continue
+			var base: Vector3=grid.point(u.pos)
+			piece("trunk",base+Vector3.UP*.45,Vector3(.28,.86,.27),Color(game.eco.civs[c.id].color))
+			piece("peak",base+Vector3.UP,Vector3(.35,.34,.35),Color("ffcc78"))
+		if not me.visible.has(c.pos): continue
 		var foot: Vector3 = grid.point(c.pos)+Vector3(.41,.028,.54)
 		var unit: Vector3 = foot+Vector3.UP*.48
 		piece("trunk",foot,Vector3(.32,.08,.32),Color("143139"))
@@ -217,7 +255,7 @@ func refresh() -> void:
 		if c.id==me.id:
 			piece("star",unit+Vector3.UP*1.03,Vector3(.26,-.37,.26),Color("ffb329"))
 	for h in game.s.heroes:
-		if h.owner<0 and h.wake<=game.s.turn and me.visible.has(h.pos):
+		if h.captor<0 and h.owner<0 and h.wake<=game.s.turn and me.visible.has(h.pos):
 			var at: Vector3 = grid.point(h.pos)+Vector3(-.33,1.10,0)
 			piece("star",at,Vector3(.26,.55,.26),Color("ffd365"))
 			piece("trunk",at-Vector3.UP*.36,Vector3(.15,.43,.15),Color("89395c"))
@@ -242,3 +280,35 @@ func details(p: Vector3, index: int, tile: int, tint: Color) -> void:
 				piece("grass",pos,Vector3(.048,.12+.07*sin(j+angle),.05),Color("6d9954") if j!=1 else Color("cee083"))
 			if (index+patch)%7==0:
 				piece("rock",at+Vector3.UP*.17,Vector3(.10,.09,.10),Color("fff4bc"))
+
+# One flat surface. The data texture contains only observed cells.
+# R = coverage, G = land, B = memory brightness, A = biome.
+func refresh_type(me: Dictionary) -> void:
+	var rebuild:=terrain==null
+	if rebuild:
+		for key in meshes: meshes[key].instance_count=0
+		var plane:=PlaneMesh.new()
+		plane.size=Vector2((grid.width+.5)*sqrt(3.),grid.height*1.5+.5)
+		surface.mesh=plane
+		surface.position=Vector3(plane.size.x*.5-sqrt(3.)*.5,0.,plane.size.y*.5-1.)
+		terrain=Image.create(grid.width,grid.height,false,Image.FORMAT_RGBA8)
+		terrain.fill(Color(0,0,0,0))
+		last_visible.clear()
+	field.set_shader_parameter("density",density)
+	field.set_shader_parameter("motion",glyphs.speed)
+	field.set_shader_parameter("zoom",camera.size)
+	var dirty: Dictionary=last_visible.duplicate()
+	dirty.merge(me.visible)
+	dirty.merge(game.revealed)
+	game.revealed.clear()
+	last_visible=me.visible.duplicate()
+	for i in (me.seen if rebuild else dirty):
+		if not me.seen.has(i): continue
+		var tile: int=grid.tiles[i]
+		var data:=Color(1.,0. if tile==0 else 1.,1. if me.visible.has(i) else .43,tile/10.)
+		terrain.set_pixel(i%grid.width,i/grid.width,data)
+	if rebuild:
+		sampler=ImageTexture.create_from_image(terrain)
+		field.set_shader_parameter("biomes",sampler)
+	else:
+		sampler.update(terrain)

@@ -4,7 +4,10 @@ func manage(game: RefCounted, c: Dictionary) -> void:
 	if c.cities.is_empty(): game.found(c)
 	if game.s.options.difficulty==0 and game.s.turn%3==0: return
 	if c.queue.is_empty():
-		for k in game.eco.civs[c.id].plan:
+		var plan: Array=game.eco.civs[c.id].plan.duplicate()
+		if c.strategy=="Снабжение": plan.push_front("farm")
+		if c.strategy=="Индустрия": plan=["mill","plant","array"]+plan
+		for k in plan:
 			if game.eco.order(c,k,false): break
 	if c.research=="":
 		for key in game.eco.tech:
@@ -31,8 +34,9 @@ func explore(game: RefCounted, c: Dictionary) -> void:
 			if not c.seen.has(j): utility += 1
 		if c.seen[p] in ["statue","ruin"]: utility += 9
 		for hero in game.s.heroes:
-			if hero.wake>game.s.turn or hero.owner>=0 or not c.visible.has(hero.pos): continue
+			if hero.captor>=0 or hero.wake>game.s.turn or hero.owner>=0 or not c.visible.has(hero.pos): continue
 			utility += maxf(0,5-game.grid.dist(p,hero.pos))*8
+		if c.strategy=="Снабжение" and game.grid.tiles[p]==1: utility+=4
 		if c.hp<45 and not c.cities.is_empty(): utility -= 40*game.grid.dist(p,c.cities[0])
 		if utility>value:
 			value = utility
@@ -41,7 +45,7 @@ func explore(game: RefCounted, c: Dictionary) -> void:
 
 func wander(game: RefCounted) -> void:
 	for h in game.s.heroes:
-		if h.wake>game.s.turn: continue
+		if h.captor>=0 or h.wake>game.s.turn: continue
 		var person: Dictionary = game.eco.people[h.id]
 		if h.owner>=0:
 			var owner: Dictionary = game.s.nations[h.owner]
@@ -74,7 +78,7 @@ func raid(game: RefCounted, c: Dictionary) -> void:
 	var interval: int = [0,9,5][game.s.options.raids]
 	if interval==0 or game.s.turn%interval!=0: return
 	for p in game.s.forts:
-		if game.grid.dist(c.pos,p)<=2:
+		if game.grid.dist(c.pos,p)<=2 and not c.guard:
 			c.hp -= 7+game.s.turn/25
 			if c.id==game.me.id: game.notify("Засада Ибары. Отряд ранен.")
 		for town in c.cities:

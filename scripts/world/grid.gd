@@ -14,6 +14,7 @@ var tiles: PackedByteArray
 var sites: Dictionary
 var starts: Array
 var camps: Array
+var rivers := {}
 
 func cell(x: int, y: int) -> int:
 	if x < 0 or y < 0 or x >= width or y >= height:
@@ -102,8 +103,29 @@ func generate(options: Dictionary, rng: RandomNumberGenerator) -> void:
 		sites[around[2]] = "statue"
 		sites[around[4]] = "ruin"
 
+	# Trace downhill streams without consuming the campaign RNG.
+	rivers.clear()
+	for i in tiles.size():
+		if tiles[i]==4 and i%7==0 and not sites.has(i): sites[i]="cave"
+		if tiles[i] not in [3,4] or i%13!=0: continue
+		var point_id := i
+		var visited := {}
+		for step in 13:
+			visited[point_id] = true
+			var low := INF
+			var dst := -1
+			for j in near(point_id):
+				if visited.has(j): continue
+				var elevation: float = Y[tiles[j]] + .03*sin(j*.39)
+				if elevation<low:
+					low=elevation
+					dst=j
+			if dst<0 or tiles[point_id]==0 or rivers.has(point_id): break
+			rivers[point_id]=dst
+			point_id=dst
+
 func snapshot() -> Dictionary:
-	return {"width":width,"height":height,"tiles":tiles,"sites":sites,"starts":starts,"camps":camps}
+	return {"rivers":rivers,"width":width,"height":height,"tiles":tiles,"sites":sites,"starts":starts,"camps":camps}
 
 func restore(data: Dictionary) -> void:
 	for key in data:
