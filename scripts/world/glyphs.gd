@@ -2,6 +2,13 @@ extends Node2D
 
 var shop:=preload("res://scripts/world/printshop.gd").new()
 const PALETTE := ["319bbc","83db94","37b18c","edab6f","afb9ed","efc673","87c9bf","e4efff","35a875","649fac"]
+# Field equipment by specialist id. The badge stays visible at small scales.
+const SPECIALISTS := [
+	["scout","ffcb62"],["builder","ff995e"],["warrior","7ddffd"],
+	["engineer","71eacf"],["worker","e5a5f2"],["scout","7bdc8b"],
+	["scientist","87b5ff"],["worker","ff9865"],["builder","ff94b1"],
+	["scientist","d0b4fe"],["scout","ffcf7a"],["warrior","9ebef8"],
+	["scout","bded6f"]]
 var choices := {}
 var region := []
 var camera_key := Vector3.ZERO
@@ -294,7 +301,8 @@ func _draw() -> void:
 	for h in session.s.heroes:
 		if h.captor<0 and h.owner<0 and h.wake<=now and me.visible.has(h.pos):
 			var badge: String = ["-O-O-","[^^]"," \\V/ "," <^> "," .oO. "," _/~ ","[=.=]","/^^^\\"," >o< "," =v= "," /|> ","[+^+]","(###)"][h.id%13]
-			actor(location(100+h.id,h.pos)+Vector2(.27,.29)*pitch,"scout",Color("ffbb57"),"walk" if actor_tracks.has(100+h.id) else "",badge)
+			var gear: Array=SPECIALISTS[h.id]
+			actor(location(100+h.id,h.pos)+Vector2(.27,.29)*pitch,gear[0],Color(gear[1]),"walk" if actor_tracks.has(100+h.id) else "",badge)
 	for c in session.s.nations:
 		if c.defeated: continue
 		for u in c.get("units",[]):

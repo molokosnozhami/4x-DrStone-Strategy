@@ -27,6 +27,25 @@ func run() -> void:
 	await process_frame
 	snapshot("CLOSE")
 	assert(scene.compact)
+	check_projection(scene)
+	var contact: Dictionary=scene.game.s.heroes.filter(func(h): return h.wake==1 and scene.game.me.visible.has(h.pos))[0]
+	scene.select(contact.pos,false)
+	click_button(scene.ui,scene.game.eco.people[contact.id].name)
+	assert(scene.modal!=null)
+	scene.center()
+	var mini=scene.ui.find_children("*","Control",true,false).filter(func(node): return node.get_script()==preload("res://scripts/ui/minimap.gd"))[0]
+	assert(mini.local)
+	var touch:=InputEventMouseButton.new()
+	touch.button_index=MOUSE_BUTTON_RIGHT
+	touch.pressed=true
+	mini._gui_input(touch)
+	assert(not mini.local)
+	await process_frame
+	mini._gui_input(touch)
+	assert(mini.local)
+	var canvas: Image=scene.map.terrain
+	assert(canvas.get_pixel(0,0).r==0.0)
+	assert(canvas.get_pixel(first%scene.game.grid.width,first/scene.game.grid.width).r==1.0)
 	click_button(scene.ui,"[G]  Сетка")
 	assert(scene.map.show_grid)
 	await process_frame
@@ -106,12 +125,21 @@ func snapshot(tag: String) -> void:
 	if DisplayServer.get_name()=="headless": return
 	var picture: Image=root.get_texture().get_image()
 	assert(not picture.is_empty() and picture.get_width()>=800)
-	if tag in ["VIEW","CLOSE"]:
-		picture.resize(1280,800)
-		var jpg := Marshalls.raw_to_base64(picture.save_jpg_to_buffer(.94))
-		for i in range(0,jpg.length(),3200): print(tag," ",jpg.substr(i,3200))
 	if OS.get_environment("ATLAS_CAPTURES")!="":
 		picture.save_png(OS.get_environment("ATLAS_CAPTURES").path_join(tag+".png"))
+
+func check_projection(scene: Node) -> void:
+	var world: Node3D=scene.map
+	var heading: float=world.yaw
+	for angle in [0.,1.5,3.8]:
+		world.yaw=angle
+		world.position_camera()
+		for i in scene.game.grid.disk(scene.game.me.pos,1):
+			var center: Vector3=scene.game.grid.point(i)
+			if world.ascii: center.y=0.
+			assert(world.pick(world.camera.unproject_position(center))==i)
+	world.yaw=heading
+	world.position_camera()
 
 func test_different_modes(scene: Node) -> void:
 	var profile: Dictionary=scene.prefs.duplicate()
@@ -119,8 +147,16 @@ func test_different_modes(scene: Node) -> void:
 	scene.prefs.motion=0
 	scene.prefs.style=1
 	scene.apply_look()
+	assert(not scene.map.surface.visible)
+	check_projection(scene)
 	scene.prefs=profile
 	scene.apply_look()
+	assert(scene.map.surface.visible)
+	check_projection(scene)
+	var shop: RefCounted=scene.map.glyphs.shop
+	for key in shop.PATTERNS:
+		var texture: Texture2D=shop.stamp(key,0,0)
+		assert(texture.get_height()>=64 and texture==shop.stamp(key,0,0))
 	scene.science()
 	scene.chart_scale(.25)
 	scene.resume()

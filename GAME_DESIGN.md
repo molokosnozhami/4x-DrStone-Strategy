@@ -38,6 +38,7 @@
 | scripts/core/logistics.gd | Внешние склады, доставка, смены и дороги |
 | scripts/core/contacts.gd | Переговоры, переходы и знакомства |
 | scripts/core/music.gd | Синтез звуков и музыкальных циклов |
+| scripts/world/printshop.gd | Растровый шрифт, материалы, силуэты, локальные позы и кэш текстур |
 | scripts/world/glyphs.gd | Символьные композиции и покадровые состояния |
 | scripts/ui/command.gd | Панели корпуса, складов, досье и договоров |
 | scripts/ui/portrait.gd, blueprint.gd | Процедурные портреты и чертежи |
@@ -45,7 +46,7 @@
 | scripts/core/economy.gd | Правила допуска, производственные цепочки, стройка и наука |
 | scripts/core/saves.gd | Версия формата, превью, временная запись и замена файла |
 | scripts/world/grid.gd | Генерация, маршруты и координаты |
-| scripts/world/atlas.gd | MultiMesh, изометрическая камера, выбор лучом и сигнал picked |
+| scripts/world/atlas.gd | Плоскость ASCII-карты, MultiMesh для диорамы, ортографическая камера, выбор лучом и сигнал picked |
 | scripts/main.gd, scripts/ui | Интерфейс, обработка ввода, мини-карта |
 | shaders | Глобус и процедурные материалы |
 | data | Баланс, каталоги зданий, специалистов, культур и технологий |

@@ -438,7 +438,12 @@ func field_hud() -> void:
 		var context:=row(prompt)
 		if not c.cities: button(context,"Основать поселение",found,true,"В текущей клетке отряда",game.can_found(c))
 		if hint and (c.cities or selected!=c.pos or save_error): label(context,hint,16,INK)
-		if selected!=c.pos: button(context,"Осмотреть",toggle_panels)
+		if selected!=c.pos:
+			button(context,"Осмотреть",toggle_panels)
+			for h in game.s.heroes:
+				if h.pos==selected and c.visible.has(selected) and h.owner<0 and h.captor<0 and h.wake<=game.s.turn:
+					button(context,game.eco.people[h.id].name,command.specialist.bind(h),true)
+					break
 
 func toggle_grid() -> void:
 	if not map.ascii: return
