@@ -10,32 +10,50 @@ timeout 60 xvfb-run -a "$app" --display-driver x11 "${args[@]}" 2>&1 | tee /tmp/
 grep -q 'ATLAS_LINUX_OK · X11' /tmp/x11.log
 if grep 'ERROR:' /tmp/x11.log; then exit 1; fi
 
-# Nest Weston under a virtual display so the compositor has a keyboard and
-# pointer seat. Godot itself has no DISPLAY and must connect through Wayland.
-export WAYLAND_DISPLAY=wayland-test
-xvfb-run -a -s '-screen 0 1600x1000x24' weston --backend=x11-backend.so --renderer=pixman --shell=kiosk-shell.so --width=1440 --height=900 --socket="$WAYLAND_DISPLAY" --idle-time=0 >/tmp/weston.log 2>&1 &
+# The client must use native Wayland. Wlroots supplies a seat even when
+# the virtual machine has no input hardware or GPU.
+unset DISPLAY
+export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1
+printf 'output * mode 1440x900\nseat seat0 fallback true\n' > /tmp/atlas-sway.conf
+
+check_wayland() {
+  local socket
+  for i in {1..50}; do
+    for socket in "$XDG_RUNTIME_DIR"/wayland-*; do
+      test -S "$socket" || continue
+      export WAYLAND_DISPLAY="${socket##*/}"
+      if timeout 2 wayland-info > /tmp/registry 2>/dev/null && grep -q wl_shm /tmp/registry; then
+        for attempt in 1 2; do
+          if timeout 16 "$app" --verbose --disable-vsync --display-driver wayland "${args[@]}" > /tmp/wayland.log 2>&1; then
+            cat /tmp/wayland.log
+            grep -q 'ATLAS_LINUX_OK · Wayland' /tmp/wayland.log || exit 1
+            if grep 'ERROR:' /tmp/wayland.log; then exit 1; fi
+            return 0
+          fi
+          cat /tmp/wayland.log
+          if grep -q 'Godot Engine' /tmp/wayland.log; then exit 1; fi
+          sleep .5
+        done
+        return 1
+      fi
+    done
+    sleep .2
+  done
+  return 1
+}
+
+sway -c /tmp/atlas-sway.conf >/tmp/sway.log 2>&1 &
 compositor=$!
-trap 'kill "$compositor" || true' EXIT
-ready=0
-for i in {1..50}; do
-  if timeout 2 wayland-info > /tmp/registry 2>/dev/null && grep -q wl_shm /tmp/registry && grep -q wl_seat /tmp/registry; then
-    ready=1
-    break
-  fi
-  sleep .2
-done
-if test "$ready" != 1; then cat /tmp/weston.log; exit 1; fi
-for attempt in 1 2 3; do
-  if timeout 15 "$app" --verbose --disable-vsync --display-driver wayland "${args[@]}" > /tmp/wayland.log 2>&1; then
-    cat /tmp/wayland.log
-    grep -q 'ATLAS_LINUX_OK · Wayland' /tmp/wayland.log
-    if grep 'ERROR:' /tmp/wayland.log; then exit 1; fi
-    exit 0
-  fi
-  cat /tmp/wayland.log
-  if grep -q 'Godot Engine' /tmp/wayland.log; then exit 1; fi
-  echo "Wayland initialization did not finish in attempt $attempt"
-  sleep 1
-done
+trap 'kill "$compositor" 2>/dev/null || true' EXIT
+if check_wayland; then exit 0; fi
+cat /tmp/sway.log
+kill "$compositor" 2>/dev/null || true
+wait "$compositor" || true
+unset WAYLAND_DISPLAY
+export XDG_RUNTIME_DIR=/tmp/weston-runtime
+mkdir -m 700 "$XDG_RUNTIME_DIR"
+weston --backend=headless-backend.so --renderer=pixman --shell=kiosk-shell.so --width=1440 --height=900 --socket=wayland-test --idle-time=0 >/tmp/weston.log 2>&1 &
+compositor=$!
+if check_wayland; then exit 0; fi
 cat /tmp/weston.log
 exit 1

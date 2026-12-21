@@ -52,7 +52,7 @@ jobs:
         run: |
           docker build -t atlas-test - <<'DOCKER'
           FROM archlinux:base
-          RUN pacman -Syu --noconfirm --needed weston wayland-utils xorg-server-xvfb xorg-xauth mesa libdecor libglvnd libxcursor libxinerama libxrandr libxi libxkbcommon fontconfig ttf-dejavu
+          RUN pacman -Syu --noconfirm --needed sway weston wayland-utils xorg-server-xvfb xorg-xauth mesa libdecor libglvnd libxcursor libxinerama libxrandr libxi libxkbcommon fontconfig ttf-dejavu
           RUN useradd -m -u 1000 tester
           USER 1000:1000
           DOCKER
