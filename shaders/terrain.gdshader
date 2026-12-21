@@ -45,7 +45,7 @@ float grass(vec2 st,float shape){
 	}else{
 		gap=abs(st.x-center-(shape-.8)*(y-.45)*2.3);
 	}
-	float stroke=1.-smoothstep(.028,.164,gap);
+	float stroke=1.-smoothstep(.038,.174,gap);
 	return stroke*smoothstep(-.05,.08,y)*(1.-smoothstep(.84,1.,y));
 }
 void fragment(){
@@ -62,12 +62,13 @@ void fragment(){
 	// Small freshwater pools are decoration within meadow cells.
 	float pool=noise2(p*.51)+.12*(detail-.5)+.23*(patchy-.5);
 	if(tile>.75 && tile<1.38 && data.r>.94){
-		land=min(land,.49+(.86-pool)*3.1+smoothstep(.1,.38,abs(tile-1.)));
+		land=min(land,.49+(.71-pool)*3.1+smoothstep(.12,.45,abs(tile-1.)));
 	}
 	// The phase follows the ground when panning. Choose a coarser font only
 	// at distant zooms so waves and blades stay legible.
 	float lod=zoom<9.5?1.:(zoom<17.? .62:(zoom<32.? .36:.17));
-	vec2 uv=p*vec2(18.5,10.3)*density*lod;
+	vec2 face=(VIEW_MATRIX*vec4(p.x,0.,p.y,0.)).xy*vec2(1.,-1.);
+	vec2 uv=face*vec2(18.5,10.9)*density*lod;
 	uv.x+=.43*sin(floor(uv.y)*11.);
 	vec2 cell=floor(uv);
 	float h=dice(cell);
@@ -77,7 +78,7 @@ void fragment(){
 	vec3 ground=vec3(.024,.068,.088);
 	vec3 ink=vec3(.31,.57,.53);
 	float mask=0.;
-	float strength=(.19+.58*h)*(.52+.54*patchy+.24*detail);
+	float strength=(.20+.59*h)*(.47+.62*patchy+.32*detail);
 	if(land<.49){
 		ground=vec3(.029,.049,.097);
 		float wave=sin(cell.y+cell.x*.24+t*1.4);
@@ -89,7 +90,7 @@ void fragment(){
 		if(land>.43) strength+=.32;
 	}else{
 		vec2 blade=st;
-		blade.y+=.12*(r-.5);
+		blade.y+=.19*(r-.5);
 		blade.x+=(.21*wind+.22*(r-.5))*(1.-blade.y);
 		int mark=-1;
 		if(tile>4.65 && tile<5.4){
@@ -115,6 +116,11 @@ void fragment(){
 		}
 	}
 	vec3 col=ground+ink*mask*strength;
+	// Distant atlas: keep biome borders legible as tree sprites drop out.
+	float far_view=smoothstep(21.,34.,zoom);
+	vec3 relief=land<.49?vec3(.045,.15,.25):ink*.44;
+	if(land>.49 && abs(tile-2.)<.47) relief=vec3(.031,.153,.127);
+	col=mix(col,relief+ink*mask*.26,far_view);
 	col=mix(vec3(.023,.046,.078),col,seen*sun);
 	if(!OUTPUT_IS_SRGB) col=pow(max(col,vec3(0.)),vec3(2.2));
 	ALBEDO=col;

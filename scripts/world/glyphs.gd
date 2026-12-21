@@ -1,13 +1,6 @@
 extends Node2D
 
 var shop:=preload("res://scripts/world/printshop.gd").new()
-const ART := {
-	"worker":[" ___ "," (:) "," /H/="," / \\ "],
-	"builder":[" _^_ T"," (:) |"," /##-+"," / \\  "],
-	"scientist":[" .^.  "," (8) !"," /Y\\/#"," | |  "],
-	"engineer":[" __@ "," (o) "," +X/*"," / \\ "],
-	"cart":["  __  ","=|##|>"," O  O "]
-}
 const PALETTE := ["319bbc","83db94","37b18c","edab6f","afb9ed","efc673","87c9bf","e4efff","35a875","649fac"]
 var choices := {}
 var region := []
@@ -30,7 +23,6 @@ var reveal := {}
 var river := {}
 var previous_count := 0
 var fresh := {}
-var flash := 0.0
 var pitch := 60.0
 var actor_tracks := {}
 var last_units := {}
@@ -84,7 +76,6 @@ func effect(key: String) -> void:
 	if speed==0: return
 	action = key
 	action_time = clock
-	flash = .38
 
 func travel_path(path: Array) -> void:
 	route = path.duplicate() if speed>0 else []
@@ -98,7 +89,6 @@ func _process(dt: float) -> void:
 	frame_time = 0.
 	if clock-action_time>1.1: action = ""
 	if clock-travel>=maxi(0,route.size()-1)*.19: route.clear()
-	flash=maxf(0.,flash-dt*2.)
 	queue_redraw()
 
 func screen(i: int) -> Vector2:
@@ -114,29 +104,19 @@ func location(id: int,i: int) -> Vector2:
 		actor_tracks.erase(id)
 	return screen(i)
 
-func letters(rows: Array, base: Vector2, height: float, tint: Color, sway := 0., amount := 1., state := "") -> void:
+func letters(rows: Array, base: Vector2, height: float, tint: Color) -> void:
 	var size_px := clampi(roundi(height/rows.size()*1.35),7,36)
 	var step := Vector2(size_px*.57,size_px*.79)
-	var phase := clampf((clock-action_time)/.95,0.,1.)
 	for y in rows.size():
 		var line: String = rows[y]
-		if y==rows.size()-1 and state in ["walk","run","retreat"] and int(clock*13)%2:
-			line = "  >| "
 		var rowpos := base-Vector2(step.x*line.length()*.5,step.y*(rows.size()-1-y))
-		rowpos.x += sway*(1.-float(y)/rows.size())
 		for x in line.length():
 			var ch := line[x]
-			if ch==" " or y<(1.-amount)*rows.size(): continue
+			if ch==" ": continue
 			var at := rowpos + Vector2(x*step.x,0)
 			var col := tint.lerp(Color.WHITE,.40*(1.-float(y)/rows.size()))
 			if ch in ["@","#","%"]: col=col.lightened(.08)
 			if ch in [">","+","*","$"] and tint.a>.6: col=Color("ffcd74")*(.88+.12*sin(clock*5+x))
-			if state in ["stone","revive"]:
-				var rock := phase if state=="stone" else 1.-phase
-				if float(y)/rows.size()<rock:
-					col=Color("8b9baa")
-					if (x+y)%3==0: ch="/"
-					if state=="revive": at.y+=phase*phase*height
 			draw_char_outline(font,at,ch,size_px,3,Color(.01,.05,.09,.78*tint.a))
 			draw_char(font,at,ch,size_px,col)
 
@@ -146,7 +126,8 @@ func stamp(key: String, foot: Vector2, height: float, variant:=0, tint:=Color.WH
 	var dst:=Rect2(Vector2(-size.x*.5,-size.y*amount),Vector2(size.x,size.y*amount))
 	var sub:=Rect2(0.,tex.get_height()*(1.-amount),tex.get_width(),tex.get_height()*amount)
 	draw_set_transform(foot,sway)
-	draw_texture_rect_region(tex,dst,sub,tint)
+	var gain:=1.29 if key in ["pine","palm","bush"] else 1.21
+	draw_texture_rect_region(tex,dst,sub,tint*Color(gain,gain,gain))
 	draw_set_transform(Vector2.ZERO)
 
 func shadow(at: Vector2, radius: float) -> void:
@@ -155,26 +136,41 @@ func shadow(at: Vector2, radius: float) -> void:
 		draw_circle(Vector2.ZERO,radius*(1.2-.17*i),Color(.008,.023,.052,.42))
 	draw_set_transform(Vector2.ZERO)
 
+func petrify(key: String, pose: Vector2, height: float, phase: float, reverse: bool) -> void:
+	var tex:=shop.stamp(key,0,0)
+	var full:=tex.get_size()
+	var size:=full*(height/tex.get_height())
+	var stone:=1.-phase if reverse else phase
+	if stone<=0.: return
+	var target:=Rect2(pose-Vector2(size.x*.5,size.y),Vector2(size.x,size.y*stone))
+	draw_texture_rect_region(tex,target,Rect2(Vector2.ZERO,Vector2(full.x,full.y*stone)),Color("95969c"))
+	for k in 14:
+		var y: float=(k+1)/15.
+		var crack:=Vector2(sin(k*1.7)*.12,-1.+y)
+		if y<stone:
+			letters(["/" if k%2 else "\\"],pose+crack*height,9,Color("3b4754"))
+		elif reverse:
+			var drop:=y-stone
+			crack+=Vector2(sin(k*9.)*drop,drop*drop*1.4)
+			letters(["%" if k%3 else "+"],pose+crack*height,10,Color(.86,.95,1.,1.-drop))
+
 func actor(at: Vector2, role: String, tint: Color, state: String, badge := "", player:=false) -> void:
-	var height:=clampf(pitch*(1.07 if player else .76),28,199)
+	var height:=clampf(pitch*(1.13 if player else .76),28,199)
 	var pose:=at-Vector2(0,1.8+sin(clock*3)*1.5)
 	var phase:=clampf(clock-action_time,0.,1.)
 	var hit:=sin(phase*PI)
 	var step:=0
-	var light:=Color.WHITE if player else tint.lightened(.39)
+	var light:=Color(1.48,1.48,1.52) if player else tint.lightened(.45)
 	if state in ["walk","run","retreat"]:
 		step=1 if sin(clock*14.)>0. else -1
 		pose.y-=absf(sin(clock*14.))*height*.055
 	if state=="attack": pose.x+=hit*height*.34
 	if state=="hurt": pose.x-=hit*10; light=light.lerp(Color.RED,hit)
 	if state=="win": pose.y-=hit*16
-	if state in ["revive","stone"]:
-		light=light.lerp(Color("738394"),phase if state=="stone" else 1.-phase)
-		for n in 10:
-			var arc:=Vector2(cos(n*2.4)*.43,-phase+sin(n*2.4)*.3)
-			letters(["+" if state=="revive" else "#"],at+arc*height,11,tint)
+	if state=="stone": pose.y=lerpf(pose.y,at.y,phase)
 	shadow(at,height*.39)
 	stamp(role,pose,height,0 if player else 1,light,step,hit*.24 if state=="attack" else 0.)
+	if state in ["stone","revive"]: petrify(role,pose,height,phase,state=="revive")
 	if state=="guard": draw_arc(at+Vector2.UP*height*.45,height*.57,-2.62,-.51,30,Color("65ffe9"),2.)
 	if badge!="": letters([badge],pose+Vector2.UP*(height+5),14,Color("ffcd68"))
 	elif not player: draw_line(at+Vector2(-10,1),at+Vector2(10,1),tint,2.)
@@ -252,18 +248,18 @@ func _draw() -> void:
 				if me.seen.has(j):
 					draw_dashed_line(at,screen(j),Color("ffc785"),3.,6.)
 					if not far and quality>0 and i%3==0:
-						letters(ART.cart,at.lerp(screen(j),fmod(clock*.35,1.)),20,Color("ffd378"))
+						stamp("cart",at.lerp(screen(j),fmod(clock*.35,1.)),pitch*.27)
 		if not far and code=="" and amount>.02:
 			if tile in [2,8] and world.trees:
 				for n in (3 if quality>0 else 1):
 					var seedling: int=i*17+n*47
-					var delta:=Vector2(.43*sin(seedling*4.8),.04+.23*n+.16*cos(seedling)) * pitch
-					var height:=pitch*(1.26+.27*sin(seedling*.65))
-					shadow(at+delta,height*.29)
+					var delta:=Vector2(.57*sin(seedling*4.8),.04+.23*n+.24*cos(seedling)) * pitch
+					var height:=pitch*(1.39+.38*sin(seedling*.65))
+					shadow(at+delta,height*.21)
 					stamp("pine" if tile==2 else "palm",at+delta,height,seedling%5,light,0,wind,amount)
 			elif tile in [3,4]:
-				shadow(at+Vector2.DOWN*pitch*.35,pitch*.58)
-				stamp("peak" if tile==4 else "hill",at+Vector2.DOWN*pitch*.35,pitch*(1.44 if tile==4 else .77),i%4,light,0,0.,amount)
+				shadow(at+Vector2.DOWN*pitch*.35,pitch*.42)
+				stamp("peak" if tile==4 else "hill",at+Vector2.DOWN*pitch*.35,pitch*(1.44 if tile==4 else .75+.17*sin(i*1.6)),i%4,light,0,0.,amount)
 			elif tile not in [0,5,7] and world.trees and quality>0:
 				for n in (1+i%3):
 					var delta:=Vector2(sin(29.*i+n*7.)*.59,cos(i*13.+n*9.)*.58)*pitch
@@ -286,7 +282,9 @@ func _draw() -> void:
 					letters(["*" if f<.3 else ":"],side+Vector2(sin(f*6.)*.11,-.66-.51*f)*pitch,10,Color(.95,.94,.75,1.-f))
 				if quality>0:
 					var jobs := ["builder" if me.queue else "worker","scientist" if "lab" in me.built else "engineer","cart"]
-					letters(ART[jobs[int(clock*.25+i)%3]],at+Vector2(sin(clock)*.53,.47)*pitch,pitch*.36,Color("ffb25f"),1.,1.,"walk")
+					var worker: String=jobs[int(clock*.25+i)%3]
+					var step:=0 if worker=="cart" else (1 if sin(clock*11.)>0. else -1)
+					stamp(worker,at+Vector2(sin(clock)*.53,.47)*pitch,pitch*.36,0,light,step)
 		elif code=="camp":
 			stamp("camp",at,pitch*(1.3 if i==session.s.island else .95))
 			if i==session.s.island: letters(["<< I >>"],at+Vector2.UP*pitch,15,Color("ffd276"))
@@ -296,7 +294,7 @@ func _draw() -> void:
 	for h in session.s.heroes:
 		if h.captor<0 and h.owner<0 and h.wake<=now and me.visible.has(h.pos):
 			var badge: String = ["-O-O-","[^^]"," \\V/ "," <^> "," .oO. "," _/~ ","[=.=]","/^^^\\"," >o< "," =v= "," /|> ","[+^+]","(###)"][h.id%13]
-			actor(location(100+h.id,h.pos)+Vector2(-.23,.33)*pitch,"scout",Color("ffbb57"),"walk" if actor_tracks.has(100+h.id) else "",badge)
+			actor(location(100+h.id,h.pos)+Vector2(.27,.29)*pitch,"scout",Color("ffbb57"),"walk" if actor_tracks.has(100+h.id) else "",badge)
 	for c in session.s.nations:
 		if c.defeated: continue
 		for u in c.get("units",[]):
@@ -305,7 +303,7 @@ func _draw() -> void:
 		var pos := location(c.id,c.pos)
 		var state := action if c.id==me.id else ""
 		if state=="build": role_worker(pos,"builder")
-		if state=="harvest": role_worker(pos,"worker")
+		if state=="harvest" and route.is_empty(): role_worker(pos,"worker")
 		if c.id==me.id and route.size()>1:
 			var progress := minf((clock-travel)/.19,route.size()-1.001)
 			var k := floori(progress)
@@ -329,4 +327,4 @@ func _draw() -> void:
 
 func role_worker(at: Vector2, role: String) -> void:
 	var swing:=sin((clock-action_time)*15.)
-	letters(ART[role],at+Vector2(-.40,.26)*pitch+Vector2.UP*absf(swing)*5.,pitch*.64,Color("ffdb88"),swing*3.)
+	stamp(role,at+Vector2(-.40,.26)*pitch+Vector2.UP*absf(swing)*5.,pitch*.64,0,Color.WHITE,0,swing*.16)

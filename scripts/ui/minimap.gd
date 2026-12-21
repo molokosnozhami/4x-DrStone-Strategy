@@ -8,6 +8,7 @@ const TONES:=["122239","32716a","225952","667362","7c919a","9a8052","507973","a1
 
 func setup(view: Node3D, near_view:=false) -> void:
 	world=view
+	clip_contents=true
 	custom_minimum_size=Vector2(172,129)
 	mouse_default_cursor_shape=CURSOR_CROSS
 	tooltip_text="ЛКМ — центр камеры   ·   ПКМ — весь мир / окрестности"
@@ -22,7 +23,8 @@ func setup(view: Node3D, near_view:=false) -> void:
 
 func coord(i: int) -> Vector2:
 	var g: RefCounted=world.grid
-	return Vector2(i%g.width+0.5,i/g.width+0.5)
+	var row:=floori(float(i)/g.width)
+	return Vector2(i%g.width+0.5+(.5*(row&1) if local else 0.),row+0.5)
 
 func spot(i: int) -> Vector2:
 	return (coord(i)-atlas.position)*size/atlas.size
@@ -35,7 +37,16 @@ func _draw() -> void:
 	if local:
 		atlas.size=Vector2(14,11)
 		atlas.position=(coord(me.pos)-atlas.size*.5).clamp(Vector2.ZERO,dims-atlas.size)
-	draw_texture_rect_region(chart,Rect2(Vector2.ZERO,size),atlas)
+		for i in world.grid.disk(me.pos,10):
+			if not me.seen.has(i) or not atlas.grow(1.).has_point(coord(i)): continue
+			var polygon:=PackedVector2Array()
+			var center:=spot(i)
+			for k in 6:
+				var a: float=PI*k/3.
+				polygon.append(center+Vector2(.60*sin(a),.69*cos(a))*size/atlas.size)
+			draw_colored_polygon(polygon,Color(TONES[world.grid.tiles[i]]))
+	else:
+		draw_texture_rect_region(chart,Rect2(Vector2.ZERO,size),atlas)
 	for i in me.seen:
 		var feature: String=me.seen[i]
 		if feature=="" or not atlas.has_point(coord(i)): continue
@@ -58,5 +69,6 @@ func _gui_input(event: InputEvent) -> void:
 			queue_redraw()
 		elif event.button_index==MOUSE_BUTTON_LEFT:
 			var point: Vector2=atlas.position+event.position/size*atlas.size
-			var i: int=world.grid.cell(int(point.x),int(point.y))
+			if local: point.x-=.5*(int(point.y)&1)
+			var i: int=world.grid.cell(floori(point.x),floori(point.y))
 			if i>=0: world.center(i)

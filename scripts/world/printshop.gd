@@ -6,7 +6,7 @@ const ALLOY := {
 	"w":"efffff","s":"a8c6df","b":"6886a9","d":"344565","k":"18283e",
 	"t":"23e5cd","a":"ffa845","l":"fff5ae","o":"b45b32","c":"3c838c",
 	"h":"577071","m":"263841","r":"84999e","n":"b9c9c8","g":"b59a6a",
-	"1":"114242","2":"185c54","3":"268573","4":"56a986","5":"94c687"
+	"1":"165953","2":"247469","3":"33ab8a","4":"62cca3","5":"95d6a5"
 }
 # Columns, low bit on top. Dense types for metal and masonry, open types for leaves.
 const TYPE := [
@@ -32,6 +32,22 @@ const PATTERNS := {
 		" aaaaabbbbbbdbdd sb","aabbbaabssbbkdbb sb","abtdtbadbbbdkdsbbaa",
 		"abdwdbaaaalak kddb","abtdtbadkkddk    o"," asbbabsbdbsk    a",
 		"  aaadbbk dbb","    dbsd  dbb","    ddbk  kbd","   obbbk  kbbo"],
+	"builder":["   aaag     gnng","  allag     ghhg"," aaaaaoo     g",
+		"  hggah      g","  bghh       g"," ggaabg     sg"," ggabbbg   ggg",
+		" ghbbbgggggh g"," ghbbbbh     g"," ghhgghh","  obbbb","  bhhbb",
+		"  bb bb","  bh bh"," ohh hho"],
+	"worker":["  gggg"," gllaaa","ggggaaog","  hggh","  hggh   gg",
+		"  tcch  gmg"," gttccggmgg"," gcccbggg"," gghgggh","  hbbbh",
+		"  hh bh","  hh hh"," ggh hgg"],
+	"scientist":["    n  s","  snnnsn","  nnwwss","  bttttb      s",
+		"  nnggg      st","   nsbh     stt"," nnsctns    sss"," nnscblss   h",
+		" nnsbn nswssh"," snscbs   ssg"," snwgbs"," swwbbs"," nwnhbs",
+		" ssbh sb","  bb  bh"," dbb  bbd"],
+	"engineer":["   obbb","  baaaao","  hhggh    r r","  haggb    rrr",
+		"  gghh      r"," bbbggbh    r"," sbboobsb   r"," bbbboobbhhhg",
+		" hhboobh    r"," ghbaabh"," aabbbbh","  bb bh","  bh hh"," ohh hho"],
+	"cart":["  nnnnnnn"," ngnnnngng"," ngssnngng"," ogggggggo  g",
+		" aaggggaaogggo"," hhhhghhh"," gmmg  gmmg"," mhhm  mhhm"," gmmg  gmmg"],
 	"ship":[
 		"         laao","         gao","        sg","       wngw","      wssgww",
 		"     wssbgwsb","    wwwsbgwwsb","   wwssbbgnsssb","  sssssddgnssbbb",
@@ -89,14 +105,16 @@ func stamp(key: String, variant: int, step: int) -> Texture2D:
 			if y>=rows.size()-5 and step!=0:
 				off=step*(1 if x<width/2 else -1)*mini(4,y-rows.size()+5)
 			var start:=Vector2i((x+1)*6+off,y*8)
-			var base:=color.darkened(.78)
-			base.a=.46 if leafy else .95
+			var base:=color.darkened(.68 if leafy else .70)
+			base.a=.64 if leafy else .95
 			canvas.fill_rect(Rect2i(start,Vector2i(6,8)),base)
 			color=color.darkened(rng.randf_range(0.,.26 if leafy else .14))
 			for col in 5:
 				for bit in 7:
 					if int(columns[col]) & (1<<bit):
 						canvas.set_pixel(start.x+col,start.y+bit,color)
+						if not leafy and key in ["scout","warrior","ship"]:
+							canvas.set_pixel(start.x+col+1,start.y+bit,color.darkened(.18))
 	canvas.generate_mipmaps()
 	cache[id]=ImageTexture.create_from_image(canvas)
 	return cache[id]

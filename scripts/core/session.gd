@@ -35,7 +35,7 @@ func start(opts: Dictionary) -> void:
 	strategy.initialize(self)
 	for c in s.nations:
 		observe(c)
-	notify("Заложите первое поселение на зелёной клетке. Стоимость первого основания нулевая.")
+	notify("Основать поселение можно на стартовой клетке. Стоимость первого основания нулевая.")
 
 func notify(message: String) -> void:
 	s.news.push_front("%d   %s" % [s.turn,message])
