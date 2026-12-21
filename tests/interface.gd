@@ -76,7 +76,7 @@ func run() -> void:
 	await process_frame
 	scene.menu()
 	scene.soundtrack.silence()
-	await create_timer(.15).timeout
+	await create_timer(.4).timeout
 	scene.queue_free()
 	await process_frame
 	print("ATLAS_UI_OK")

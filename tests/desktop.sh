@@ -24,7 +24,7 @@ check_wayland() {
       export WAYLAND_DISPLAY="${socket##*/}"
       if timeout 2 wayland-info > /tmp/registry 2>/dev/null && grep -q wl_shm /tmp/registry; then
         for attempt in 1 2; do
-          if timeout 16 "$app" --verbose --disable-vsync --display-driver wayland "${args[@]}" > /tmp/wayland.log 2>&1; then
+          if timeout 12 "$app" --verbose --single-threaded --disable-vsync --display-driver wayland "${args[@]}" > /tmp/wayland.log 2>&1; then
             cat /tmp/wayland.log
             grep -q 'ATLAS_LINUX_OK · Wayland' /tmp/wayland.log || exit 1
             if grep 'ERROR:' /tmp/wayland.log; then exit 1; fi

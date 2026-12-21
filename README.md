@@ -16,7 +16,7 @@ chmod +x StoneAtlas.x86_64
 ./StoneAtlas.x86_64
 ```
 
-Вариант из исходников с Godot 4.5.1 или совместимым Godot 4
+Вариант из исходников с Godot 4.6.1 или совместимым Godot 4
 
 ```bash
 sudo pacman -S --needed godot git
