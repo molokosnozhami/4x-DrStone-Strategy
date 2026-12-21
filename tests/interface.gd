@@ -23,6 +23,9 @@ func run() -> void:
 	click_button(scene.ui,"Открыть атлас   →")
 	await process_frame
 	var first: int = scene.game.me.pos
+	await create_timer(.55).timeout
+	await process_frame
+	snapshot("CLOSE")
 	assert(scene.map.pick(scene.map.camera.unproject_position(scene.game.grid.point(first)))==first)
 	click_button(scene.ui,"Основать поселение")
 	click_button(scene.ui,"Хозяйство    B")
@@ -70,6 +73,8 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	assert(scene.game.me.target=="sail")
+	await create_timer(.75).timeout
+	await process_frame
 	snapshot("VIEW")
 	test_different_modes(scene)
 	await process_frame

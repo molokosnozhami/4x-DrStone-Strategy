@@ -12,7 +12,7 @@ var game := Session.new()
 var map := Atlas.new()
 var opts: Dictionary = Session.DEFAULTS.duplicate()
 var playing := false
-var compact := false
+var compact := true
 var zoom_chart := 1.0
 var selected := -1
 var save_error := ""
@@ -202,9 +202,7 @@ func settings() -> void:
 		map.trees=bool(i)
 		config.set_value("video","trees",map.trees)
 		config.save("user://settings.cfg")
-		if playing:
-		map.position_camera()
-		map.refresh())
+		if playing: map.refresh())
 	button(page,"Переключить полный экран",func():
 		var full := DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN))
@@ -307,6 +305,10 @@ func hud() -> void:
 	var c := game.me
 	var e := game.eco
 	map.markers(selected)
+	if compact:
+		field_hud()
+		check_events()
+		return
 	var epoch: int=mini(3,c.known.size()/3)
 	var top := panel(ui,[PAPER,Color("112836"),Color("17344a"),Color("242247")][epoch],10)
 	anchor(top,0,0,16,12,-16,88)
@@ -376,16 +378,84 @@ func hud() -> void:
 	button(actions_row,"Завершить ход   →",end_turn,true)
 	if c.research: meter(commands,c.points,e.tech[c.research].points*e.speed,BLUE)
 	elif c.queue: meter(commands,c.work,e.buildings[c.queue[0]].time*e.speed,OCHRE)
+	check_events()
+
+func field_hud() -> void:
+	var c:=game.me
+	var g:=game.grid
+	var ink:=Color("061624")
+	var status:=panel(ui,ink,18)
+	anchor(status,0,0,22,20,310,122)
+	var stats:=col(status,5)
+	var header:=row(stats)
+	grow(label(header,game.strategy.ROLES[c.role].to_upper(),16,INK))
+	label(header,"%d / 100"%c.hp,18)
+	var health:=row(stats,3)
+	for i in 10:
+		var tick:=ColorRect.new()
+		tick.color=Color("69f6df") if c.hp>=10*(i+1) else Color("2a444e")
+		if c.hp>i*10 and c.hp<(i+1)*10: tick.color=OCHRE
+		tick.custom_minimum_size.y=10
+		grow(tick)
+		health.add_child(tick)
+	var moves:=row(stats)
+	grow(label(moves,"МАРШ   %02d"%c.mp,15,GREEN))
+	label(moves,"ПИЩА   %02d"%c.stock.food,15,OCHRE)
+	var chart:=panel(ui,ink,12)
+	anchor(chart,1,0,-227,20,-22,228)
+	var area:=col(chart,4)
+	var location:=label(area,"КАРТА    %02d  /  %02d"%[c.pos%g.width,c.pos/g.width],16)
+	location.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var mini:=Map.new()
+	area.add_child(mini)
+	mini.setup(map)
+	var caption:=label(area,"ОТКРЫТО    %d %%"%roundi(100.*c.seen.size()/g.tiles.size()),15,OCHRE)
+	caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var dock:=panel(ui,ink,14)
+	anchor(dock,0,1,20,-73,-20,-18)
+	dock.anchor_right=1
+	var line:=row(dock,10)
+	grow(label(line," ХОД   %03d"%game.s.turn,18,OCHRE))
+	for item in [["[F]  К отряду",center],["Наука    N",science],["Хозяйство    B",economy],["[G]  Сетка",toggle_grid],["[Tab]  Панели",toggle_panels],["[Esc]  Меню",pause]]:
+		if item[1]==toggle_grid and not map.ascii: continue
+		var b:=button(line,item[0],item[1])
+		b.add_theme_stylebox_override("normal",panel_style(Color.TRANSPARENT,Color.TRANSPARENT,8))
+		b.add_theme_font_size_override("font_size",16)
+		b.add_theme_color_override("font_color",GREEN if item[1]==toggle_grid and map.show_grid else Color("c2dfe5"))
+	button(line,"[Пробел]   Завершить ход",end_turn,true)
+	var hint:=lesson() if game.s.options.get("learn",1)==1 else ""
+	if save_error: hint=save_error
+	if selected!=c.pos:
+		var found_cell: bool=c.seen.has(selected)
+		var biome: String=Grid.NAMES[g.tiles[selected]] if found_cell else "Неизвестная земля"
+		hint="%s   ·   %02d / %02d"%[biome,selected%g.width,selected/g.width]
+		if found_cell and game.eco.rules.gather[g.tiles[selected]]:
+			hint+="   ·   "+game.eco.resources[game.eco.rules.gather[g.tiles[selected]]]
+		if map.glyphs.choices.has(selected): hint+="   ·   ПКМ  Идти за %d очк."%map.glyphs.choices[selected].cost
+	if not c.cities or hint:
+		var prompt:=panel(ui,ink,12)
+		anchor(prompt,0,1,22,-139,285,-85)
+		var context:=row(prompt)
+		if not c.cities: button(context,"Основать поселение",found,true,"В текущей клетке отряда",game.can_found(c))
+		if hint and (c.cities or selected!=c.pos or save_error): label(context,hint,16,INK)
+		if selected!=c.pos: button(context,"Осмотреть",toggle_panels)
+
+func toggle_grid() -> void:
+	if not map.ascii: return
+	map.show_grid=not map.show_grid
+	hud()
+
+func check_events() -> void:
 	if game.s.end!="": result()
 	elif game.s.medusa==1: command.island()
 	elif game.s.event>=0: event_dialog()
 
 func lesson() -> String:
 	var c:=game.me
-	if not c.cities: return "01   Справа нажмите «Основать поселение»."
+	if not c.cities: return "01   Нажмите «Основать поселение»."
 	if not c.built and not c.queue: return "02   Нажмите B и закажите лесопилку."
 	if not c.research and not c.known: return "03   Нажмите N и начните обжиг."
-	if not c.known: return "04   Исследуйте белые точки правой кнопкой и завершайте ходы пробелом."
+	if not c.known: return "04   ПКМ — движение, G — сетка маршрутов, пробел — следующий ход."
 	if "kiln" not in c.built: return "05   Закажите стекольную печь. Для оптики понадобится стекло."
 	if "optics" not in c.known: return "06   Изучите оптику и постройте лабораторию."
 	if "lab" not in c.built: return "07   Постройте лабораторию в хозяйстве."
@@ -639,6 +709,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_ESCAPE: pause()
 		KEY_SPACE: end_turn()
 		KEY_F: center()
+		KEY_TAB: toggle_panels()
+		KEY_G: toggle_grid()
 		KEY_N: science()
 		KEY_B: economy()
 		KEY_F5: save_game(1,true)
